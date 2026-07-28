@@ -1,0 +1,639 @@
+<!DOCTYPE html>
+<html lang="es" data-theme="dark" data-level="aprendiz">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0C0C0B">
+<meta name="description" content="Cuarenta acordes de guitarra con digitación, sonido real, progresiones para acompañar y entrenador de cambios.">
+<title>Acordes — Yo Guitarra</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Yo Guitarra">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/css/app.css">
+<script>
+(function(){
+  var t, l;
+  try{
+    t = JSON.parse(localStorage.getItem("yg.theme") || "null");
+    l = JSON.parse(localStorage.getItem("yg.level") || "null");
+  }catch(e){}
+  if (t !== "dark" && t !== "light")
+    t = matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark";
+  document.documentElement.dataset.theme = t;
+  document.documentElement.dataset.level = l === "taller" ? "taller" : "aprendiz";
+})();
+</script>
+<style>
+.searchbox{
+  display:flex;align-items:center;gap:var(--sp-3);flex:1 1 200px;
+  min-height:var(--tap);padding:0 var(--sp-3);
+  border:1px solid var(--line);border-radius:var(--r-md);background:var(--surface);
+}
+.searchbox:focus-within{border-color:var(--line-2)}
+.searchbox input{flex:1;min-width:0;background:none;border:0;color:var(--text);font-family:inherit;font-size:16px;padding:var(--sp-3) 0}
+.searchbox input:focus{outline:none}
+.searchbox input::placeholder{color:var(--text-3)}
+.searchbox svg{color:var(--text-3)}
+
+.chordgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:var(--sp-3)}
+.chordcard{
+  display:flex;flex-direction:column;align-items:center;gap:var(--sp-1);
+  padding:var(--sp-3) var(--sp-2) var(--sp-2);
+  border:1px solid var(--line);border-radius:var(--r-lg);background:var(--surface);
+  color:var(--text-2);font-family:inherit;cursor:pointer;touch-action:manipulation;
+  transition:border-color var(--dur-2) var(--ease-out),transform var(--dur-2) var(--ease-out);
+}
+.chordcard:active{transform:scale(.97)}
+.chordcard .nm{font-size:var(--t-md);font-variation-settings:"wght" 700;color:var(--text)}
+.chordcard .lv{font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:var(--text-3)}
+.chordcard svg.chorddia{color:var(--text-2)}
+@media (hover:hover){ .chordcard:hover{border-color:var(--line-2)} }
+
+.bigdia{
+  display:flex;gap:var(--sp-4);align-items:flex-start;flex-wrap:wrap;
+  padding:var(--sp-4);border:1px solid var(--line);border-radius:var(--r-lg);
+  background:var(--surface-2);
+}
+.bigdia .dia{flex:0 0 178px;max-width:178px;color:var(--text-2)}
+.bigdia .meta{flex:1 1 200px;display:flex;flex-direction:column;gap:var(--sp-3)}
+.bigdia h3{font-size:var(--t-xl)}
+.bigdia .sub{font-size:var(--t-sm);color:var(--text-2)}
+
+.dedos{display:flex;flex-wrap:wrap;gap:var(--sp-2)}
+.dedo{
+  display:inline-flex;align-items:center;gap:6px;
+  font-size:var(--t-xs);color:var(--text-2);
+  border:1px solid var(--line);border-radius:var(--r-full);padding:5px 10px;background:var(--surface);
+}
+.dedo b{
+  width:17px;height:17px;border-radius:50%;background:var(--brand);color:var(--brand-ink);
+  display:grid;place-items:center;font-family:var(--f-mono);font-size:10px;
+}
+
+/* progresiones */
+.proglist{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:var(--sp-3)}
+.progcard{
+  display:flex;flex-direction:column;gap:var(--sp-2);align-items:flex-start;text-align:left;
+  padding:var(--sp-4);border:1px solid var(--line);border-radius:var(--r-lg);
+  background:var(--surface);color:var(--text);font-family:inherit;cursor:pointer;
+  transition:border-color var(--dur-2);
+}
+.progcard b{font-size:var(--t-md);font-variation-settings:"wght" 700}
+.progcard .seq{display:flex;gap:5px;flex-wrap:wrap}
+.progcard .seq span{
+  font-family:var(--f-mono);font-size:var(--t-xs);color:var(--brand);
+  background:var(--brand-soft);border-radius:var(--r-sm);padding:2px 7px;
+}
+.progcard small{font-size:var(--t-xs);color:var(--text-2);line-height:1.5}
+@media (hover:hover){ .progcard:hover{border-color:var(--line-2)} }
+
+/* reproductor */
+.player{display:flex;flex-direction:column;gap:var(--sp-4);align-items:center}
+.now{
+  display:flex;align-items:center;justify-content:center;gap:var(--sp-5);
+  width:100%;padding:var(--sp-4) 0;
+}
+.now .cur{display:flex;flex-direction:column;align-items:center;gap:var(--sp-2)}
+.now .cur .nm{
+  font-size:clamp(38px,12vw,62px);line-height:1;
+  font-variation-settings:"wdth" 112,"wght" 800;color:var(--brand);
+}
+.now .nxt{display:flex;flex-direction:column;align-items:center;gap:4px;opacity:.6}
+.now .nxt .nm{font-size:var(--t-xl);font-variation-settings:"wght" 700}
+.now .lbl{font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:var(--text-3)}
+.now .dia{width:120px;color:var(--text-2)}
+
+.beats{display:flex;gap:var(--sp-2);justify-content:center}
+.beats i{
+  width:11px;height:11px;border-radius:50%;background:var(--surface-3);display:block;
+  transition:background var(--dur-1),transform var(--dur-1);
+}
+.beats i[data-on="true"]{background:var(--brand);transform:scale(1.35)}
+.beats i[data-accent="true"][data-on="true"]{background:var(--flat)}
+
+.trainer{display:flex;flex-direction:column;gap:var(--sp-3)}
+.trainer .pair{display:grid;grid-template-columns:1fr auto 1fr;gap:var(--sp-2);align-items:center}
+.trainer .swap{color:var(--text-3);font-size:var(--t-lg);text-align:center}
+.counter{
+  display:flex;align-items:baseline;justify-content:center;gap:var(--sp-2);
+  font-variation-settings:"wght" 800;
+}
+.counter b{font-size:44px;line-height:1;color:var(--brand)}
+.counter span{font-size:var(--t-xs);letter-spacing:.14em;text-transform:uppercase;color:var(--text-3)}
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Saltar al contenido</a>
+
+<div class="shell wide">
+  <header class="topbar" data-topbar>
+    <a class="wordmark" href="index.html" aria-label="Yo Guitarra, inicio">
+      <span class="yo">Yo</span><span>Guitarra</span>
+    </a>
+  </header>
+
+  <main id="main" tabindex="-1" style="display:flex;flex-direction:column;gap:var(--sp-4)">
+
+    <div class="page-head">
+      <span class="eyebrow">Acordes de guitarra</span>
+      <h1>Cuarenta formas que abren el repertorio</h1>
+      <p>Toca cualquiera para oírla, ver qué dedo va dónde y leer el truco que la hace salir.
+         Todo suena con síntesis de cuerda pulsada, sin descargar nada.</p>
+    </div>
+
+    <div class="row">
+      <div class="searchbox">
+        <span data-ico="buscar"></span>
+        <input id="q" type="search" placeholder="Buscar: Am, séptima, cejilla…" autocomplete="off" aria-label="Buscar acordes">
+      </div>
+      <button class="toggle" id="leftyTgl" type="button" aria-pressed="false"><i></i>Zurdo</button>
+    </div>
+
+    <div class="chips" id="filters" role="group" aria-label="Filtrar acordes"></div>
+
+    <div class="chordgrid" id="grid"></div>
+    <div class="empty hidden" id="empty">
+      <span data-ico="buscar" data-size="30"></span>
+      <h3>Sin resultados</h3>
+      <p>Prueba con el nombre corto (<b>Am</b>, <b>G7</b>) o con la familia: mayor, menor, séptima, cejilla.</p>
+    </div>
+
+    <section id="progresiones" aria-labelledby="progTitle" style="scroll-margin-top:var(--sp-4)">
+      <h2 class="section-title" id="progTitle">Progresiones para acompañar</h2>
+      <p class="hint" style="margin:var(--sp-3) 0">Cada una es una canción entera disfrazada de
+        ejercicio. La app rasguea y marca el compás; tú vas cambiando.</p>
+      <div class="proglist" id="progList"></div>
+    </section>
+
+    <section aria-labelledby="trainTitle">
+      <h2 class="section-title" id="trainTitle">Entrenador de cambios</h2>
+      <div class="card card-pad trainer" style="margin-top:var(--sp-3)">
+        <p class="hint">Lo que cuesta no es el acorde: es el cambio. Elige dos, marca un tempo
+          y cambia en cada compás. La cuenta de cambios por minuto es tu marca a batir.</p>
+        <div class="pair">
+          <label class="fld"><span class="sr-only">Primer acorde</span><select id="tA"></select></label>
+          <span class="swap">↔</span>
+          <label class="fld"><span class="sr-only">Segundo acorde</span><select id="tB"></select></label>
+        </div>
+        <div class="row">
+          <div class="stepper">
+            <button id="tDown" type="button" aria-label="Bajar el tempo">−</button>
+            <div class="val"><b id="tBpm">60</b><em>BPM</em></div>
+            <button id="tUp" type="button" aria-label="Subir el tempo">+</button>
+          </div>
+          <button class="btn primary" id="tStart" type="button" style="flex:1 1 140px">Empezar</button>
+        </div>
+        <div class="counter"><b id="tCount">0</b><span>cambios</span></div>
+        <div class="beats" id="tBeats"></div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<!-- Ficha del acorde -->
+<div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="sTitle">
+  <div class="sheet-inner">
+    <div class="sheet-head">
+      <h2 id="sTitle">Acorde</h2>
+      <button class="btn sm ghost" id="sClose" type="button" aria-label="Cerrar la ficha">✕</button>
+    </div>
+    <div class="sheet-body" id="sBody"></div>
+  </div>
+</div>
+
+<!-- Reproductor de progresión -->
+<div class="sheet" id="playerSheet" role="dialog" aria-modal="true" aria-labelledby="pTitle">
+  <div class="sheet-inner">
+    <div class="sheet-head">
+      <h2 id="pTitle">Progresión</h2>
+      <button class="btn sm ghost" id="pClose" type="button" aria-label="Cerrar el reproductor">✕</button>
+    </div>
+    <div class="sheet-body player">
+      <p class="hint" id="pAbout" style="align-self:flex-start"></p>
+      <div class="now">
+        <div class="dia" id="pDia"></div>
+        <div class="cur">
+          <span class="lbl">Ahora</span>
+          <span class="nm" id="pNow">—</span>
+        </div>
+        <div class="nxt">
+          <span class="lbl">Luego</span>
+          <span class="nm" id="pNext">—</span>
+        </div>
+      </div>
+      <div class="beats" id="pBeats"></div>
+      <div class="row" style="width:100%">
+        <div class="stepper">
+          <button id="pDown" type="button" aria-label="Bajar el tempo">−</button>
+          <div class="val"><b id="pBpm">76</b><em>BPM</em></div>
+          <button id="pUp" type="button" aria-label="Subir el tempo">+</button>
+        </div>
+        <button class="btn primary" id="pPlay" type="button" style="flex:1 1 150px">Tocar</button>
+      </div>
+      <div class="row" style="width:100%">
+        <button class="toggle" id="pStrum" type="button" aria-pressed="true"><i></i>Rasguear el acorde</button>
+        <button class="toggle" id="pClick" type="button" aria-pressed="true"><i></i>Marcar el pulso</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="assets/js/data.js"></script>
+<script src="assets/js/chords.js"></script>
+<script src="assets/js/app.js"></script>
+<script>
+"use strict";
+YG.boot("acordes");
+
+const el = id => document.getElementById(id);
+document.querySelectorAll("[data-ico]").forEach(n => {
+  n.innerHTML = YG.icon(n.dataset.ico, n.dataset.size ? +n.dataset.size : 18);
+});
+
+const TUNING = [40,45,50,55,59,64];   /* los acordes se dan en afinación estándar */
+const ui = { query:"", filter:"todos", lefty:YG.store.get("lefty", false) };
+
+/* ═══════════════════════════════════════════════════════════
+   1 · LISTADO
+   ═══════════════════════════════════════════════════════════ */
+
+const FILTERS = [
+  { id:"todos",  name:"Todos" },
+  { id:"n1",     name:"Primeros ocho" },
+  { id:"mayor",  name:"Mayores" },
+  { id:"menor",  name:"Menores" },
+  { id:"septima",name:"Séptimas" },
+  { id:"color",  name:"Color" },
+  { id:"cejilla",name:"Con cejilla" }
+];
+
+function matches(c){
+  const f = ui.filter;
+  if (f === "n1" && c.level !== 1) return false;
+  if (f === "cejilla" && !c.barre) return false;
+  if (f === "color" && !["suspendido","añadido","mayor7","power"].includes(c.quality)) return false;
+  if (["mayor","menor","septima"].includes(f) && c.quality !== f) return false;
+
+  const q = ui.query.trim().toLowerCase();
+  if (!q) return true;
+  return (c.name + " " + c.full + " " + c.quality + " " + (c.barre ? "cejilla" : "") + " " + c.tip)
+    .toLowerCase().includes(q);
+}
+
+/* En la rejilla interesa saber por qué cuesta; en la ficha, cuánto. */
+const LEVEL_LABEL = { 1:"Fácil", 2:"Media", 3:"Cejilla" };
+const DIFF_LABEL  = { 1:"Fácil", 2:"Media", 3:"Difícil" };
+
+function renderFilters(){
+  el("filters").innerHTML = FILTERS.map(f =>
+    '<button class="chip" type="button" data-f="' + f.id + '" aria-pressed="' +
+    (ui.filter === f.id) + '">' + f.name + '</button>').join("");
+  el("filters").querySelectorAll("button").forEach(b => {
+    b.onclick = () => { ui.filter = b.dataset.f; renderFilters(); renderGrid(); };
+  });
+}
+
+function renderGrid(){
+  const list = CHORDS.filter(matches);
+  el("empty").classList.toggle("hidden", list.length > 0);
+  el("grid").innerHTML = list.map(c =>
+    '<button class="chordcard" type="button" data-id="' + c.id + '" aria-label="' + YG.esc(c.full) + '">' +
+      chordDiagram(c, { width:104, lefty:ui.lefty }) +
+      '<span class="nm">' + YG.esc(c.name) + '</span>' +
+      '<span class="lv">' + LEVEL_LABEL[c.level] + '</span>' +
+    '</button>').join("");
+  el("grid").querySelectorAll(".chordcard").forEach(b => {
+    b.onclick = () => openChord(b.dataset.id, b);
+  });
+}
+
+el("q").oninput = e => { ui.query = e.target.value; renderGrid(); };
+
+const leftyBtn = el("leftyTgl");
+leftyBtn.setAttribute("aria-pressed", String(ui.lefty));
+leftyBtn.onclick = () => {
+  ui.lefty = !ui.lefty;
+  YG.store.set("lefty", ui.lefty);
+  leftyBtn.setAttribute("aria-pressed", String(ui.lefty));
+  renderGrid();
+  if (openId) openChord(openId, null);
+};
+
+/* ═══════════════════════════════════════════════════════════
+   2 · FICHA DEL ACORDE
+   ═══════════════════════════════════════════════════════════ */
+
+const DEDOS = { 1:"índice", 2:"corazón", 3:"anular", 4:"meñique" };
+let openId = null;
+
+function fingerList(c){
+  const seen = new Map();
+  c.frets.forEach((f, i) => {
+    const n = c.fingers && c.fingers[i];
+    if (f > 0 && n && !seen.has(n)) seen.set(n, "cuerda " + (6 - i) + ", traste " + f);
+  });
+  if (c.barre) seen.set(1, "cejilla en el traste " + c.barre.fret);
+  return [...seen.entries()].sort((a, b) => a[0] - b[0])
+    .map(([n, d]) => '<span class="dedo"><b>' + n + '</b>' + DEDOS[n] + ' — ' + d + '</span>').join("");
+}
+
+function openChord(id, opener){
+  const c = chordById(id);
+  if (!c) return;
+  openId = id;
+  el("sTitle").textContent = c.full;
+
+  const mudas = c.frets.filter(f => f === -1).length;
+  el("sBody").innerHTML =
+    '<div class="bigdia">' +
+      '<div class="dia">' + chordDiagram(c, { width:178, lefty:ui.lefty }) + '</div>' +
+      '<div class="meta">' +
+        '<h3>' + YG.esc(c.name) + '</h3>' +
+        '<p class="sub">' + DIFF_LABEL[c.level] + ' · ' + YG.esc(c.quality) +
+          (c.barre ? ' · cejilla en el traste ' + c.barre.fret : '') +
+          (mudas ? ' · ' + mudas + (mudas === 1 ? ' cuerda no suena' : ' cuerdas no suenan') : ' · suenan las seis') +
+        '</p>' +
+        '<div class="dedos">' + fingerList(c) + '</div>' +
+      '</div>' +
+    '</div>' +
+    '<div class="row">' +
+      '<button class="btn primary" id="cPlay" type="button" style="flex:1 1 140px">Rasguear</button>' +
+      '<button class="btn" id="cArp" type="button" style="flex:1 1 140px">Cuerda por cuerda</button>' +
+    '</div>' +
+    '<div class="note info"><span>' + YG.icon("mano", 16) + '</span><div>' + YG.esc(c.tip) + '</div></div>' +
+    '<div class="section-title">Aparece en</div>' +
+    '<div class="chips" id="cIn"></div>';
+
+  const freqs = chordFreqs(c, TUNING, 440);
+  el("cPlay").onclick = () => YG.strum(freqs, { gain:.5 });
+  el("cArp").onclick  = () => YG.strum(freqs, { gain:.5, spread:.42, seconds:2.8 });
+
+  /* Dónde se usa: enlaza el acorde con las progresiones que lo llevan. */
+  const usos = PROGRESSIONS.filter(p => p.chords.includes(c.id));
+  el("cIn").innerHTML = usos.length
+    ? usos.map(p => '<button class="chip" type="button" data-p="' + p.id + '">' + YG.esc(p.name) + '</button>').join("")
+    : '<span class="hint">Todavía en ninguna de las progresiones de esta lista.</span>';
+  el("cIn").querySelectorAll("button").forEach(b => {
+    b.onclick = () => { YG.closeSheet(el("sheet")); openProgression(b.dataset.p); };
+  });
+
+  YG.openSheet(el("sheet"), opener);
+  YG.strum(freqs, { gain:.45 });
+}
+
+el("sClose").onclick = () => { YG.closeSheet(el("sheet")); openId = null; };
+el("sheet").addEventListener("click", e => {
+  if (e.target === el("sheet")){ YG.closeSheet(el("sheet")); openId = null; }
+});
+
+/* ═══════════════════════════════════════════════════════════
+   3 · MOTOR DE COMPÁS
+   El reloj de JavaScript no sirve para música: se retrasa en
+   cuanto la pestaña hace cualquier otra cosa. Se programa contra
+   el reloj de audio y se mira hacia delante cada 25 ms.
+   ═══════════════════════════════════════════════════════════ */
+
+function makeClock(onBeat){
+  let timer = null, nextTime = 0, beat = 0, bpm = 76, beatsPerBar = 4, running = false;
+  const AHEAD = .15;
+
+  function tick(){
+    const ctx = YG.audio.context;
+    while (nextTime < ctx.currentTime + AHEAD){
+      onBeat(beat, nextTime, beatsPerBar);
+      nextTime += 60 / bpm;
+      beat++;
+    }
+  }
+  return {
+    get running(){ return running; },
+    get bpm(){ return bpm; },
+    set bpm(v){ bpm = Math.max(30, Math.min(220, v)); },
+    set bar(v){ beatsPerBar = v; },
+    start(){
+      if (running) return;
+      running = true; beat = 0;
+      nextTime = YG.audio.context.currentTime + .08;
+      tick();
+      timer = setInterval(tick, 25);
+    },
+    stop(){
+      running = false;
+      clearInterval(timer);
+      timer = null;
+    }
+  };
+}
+
+/* Clic seco: un impulso corto filtrado suena mejor que un pitido. */
+function click(time, accent){
+  const ctx = YG.audio.context;
+  const osc = ctx.createOscillator(), g = ctx.createGain();
+  osc.frequency.value = accent ? 1600 : 1050;
+  g.gain.setValueAtTime(0, time);
+  g.gain.linearRampToValueAtTime(accent ? .5 : .28, time + .002);
+  g.gain.exponentialRampToValueAtTime(.0001, time + .05);
+  osc.connect(g); g.connect(ctx.destination);
+  osc.start(time); osc.stop(time + .06);
+}
+
+/* Los pulsos se dibujan cuando llega su momento, no al programarlos. */
+function schedulePaint(time, fn){
+  const delay = (time - YG.audio.context.currentTime) * 1000;
+  setTimeout(fn, Math.max(0, delay));
+}
+
+function beatDots(host, n, accentFirst){
+  host.innerHTML = "";
+  for (let i = 0; i < n; i++){
+    const d = document.createElement("i");
+    if (accentFirst && i === 0) d.dataset.accent = "true";
+    host.appendChild(d);
+  }
+}
+function lightBeat(host, i){
+  [...host.children].forEach((d, k) => { d.dataset.on = String(k === i); });
+}
+
+/* ═══════════════════════════════════════════════════════════
+   4 · PROGRESIONES
+   ═══════════════════════════════════════════════════════════ */
+
+el("progList").innerHTML = PROGRESSIONS.map(p =>
+  '<button class="progcard" type="button" data-p="' + p.id + '">' +
+    '<b>' + YG.esc(p.name) + '</b>' +
+    '<span class="seq">' + [...new Set(p.chords)].map(c => '<span>' + YG.esc(c) + '</span>').join("") + '</span>' +
+    '<small>' + YG.esc(p.about) + '</small>' +
+  '</button>').join("");
+el("progList").querySelectorAll("button").forEach(b => {
+  b.onclick = () => openProgression(b.dataset.p, b);
+});
+
+let prog = null, progBar = 0, playStart = 0;
+
+const progClock = makeClock((beat, time, bar) => {
+  const inBar = beat % bar;
+  const barIdx = Math.floor(beat / bar) % prog.chords.length;
+
+  if (inBar === 0){
+    progBar = barIdx;
+    if (el("pStrum").getAttribute("aria-pressed") === "true"){
+      const c = chordById(prog.chords[barIdx]);
+      if (c) YG.strum(chordFreqs(c, TUNING, 440), { gain:.42, seconds:2.6, up: barIdx % 2 === 1 });
+    }
+    schedulePaint(time, paintProgNow);
+  }
+  if (el("pClick").getAttribute("aria-pressed") === "true") click(time, inBar === 0);
+  schedulePaint(time, () => lightBeat(el("pBeats"), inBar));
+});
+
+function paintProgNow(){
+  const cur = chordById(prog.chords[progBar]);
+  const nxt = chordById(prog.chords[(progBar + 1) % prog.chords.length]);
+  el("pNow").textContent = cur ? cur.name : "—";
+  el("pNext").textContent = nxt ? nxt.name : "—";
+  el("pDia").innerHTML = cur ? chordDiagram(cur, { width:120, lefty:ui.lefty }) : "";
+}
+
+function openProgression(id, opener){
+  prog = PROGRESSIONS.find(p => p.id === id);
+  if (!prog) return;
+  progBar = 0;
+  el("pTitle").textContent = prog.name;
+  el("pAbout").textContent = prog.about;
+  progClock.bar = prog.beats;
+  progClock.bpm = YG.store.get("progBpm", 76);
+  el("pBpm").textContent = progClock.bpm;
+  beatDots(el("pBeats"), prog.beats, true);
+  paintProgNow();
+  YG.openSheet(el("playerSheet"), opener);
+}
+
+function stopProg(){
+  progClock.stop();
+  el("pPlay").textContent = "Tocar";
+  el("pPlay").dataset.on = "false";
+  logPractice();
+}
+el("pPlay").onclick = () => {
+  if (progClock.running){ stopProg(); return; }
+  playStart = Date.now();
+  progClock.start();
+  el("pPlay").textContent = "Parar";
+  el("pPlay").dataset.on = "true";
+};
+el("pUp").onclick   = () => setProgBpm(progClock.bpm + 4);
+el("pDown").onclick = () => setProgBpm(progClock.bpm - 4);
+function setProgBpm(v){
+  progClock.bpm = v;
+  el("pBpm").textContent = progClock.bpm;
+  YG.store.set("progBpm", progClock.bpm);
+}
+["pStrum","pClick"].forEach(id => {
+  el(id).onclick = () => {
+    const on = el(id).getAttribute("aria-pressed") === "true";
+    el(id).setAttribute("aria-pressed", String(!on));
+  };
+});
+function closePlayer(){ stopProg(); YG.closeSheet(el("playerSheet")); }
+el("pClose").onclick = closePlayer;
+el("playerSheet").addEventListener("click", e => { if (e.target === el("playerSheet")) closePlayer(); });
+
+/* ═══════════════════════════════════════════════════════════
+   5 · ENTRENADOR DE CAMBIOS
+   ═══════════════════════════════════════════════════════════ */
+
+const trainOpts = CHORDS.map(c =>
+  '<option value="' + c.id + '">' + YG.esc(c.name) + ' — ' + YG.esc(c.full) + '</option>').join("");
+el("tA").innerHTML = trainOpts;
+el("tB").innerHTML = trainOpts;
+el("tA").value = YG.store.get("trainA", "Em");
+el("tB").value = YG.store.get("trainB", "Am");
+el("tA").onchange = () => YG.store.set("trainA", el("tA").value);
+el("tB").onchange = () => YG.store.set("trainB", el("tB").value);
+
+let trainCount = 0, trainStart = 0;
+beatDots(el("tBeats"), 4, true);
+
+const trainClock = makeClock((beat, time, bar) => {
+  const inBar = beat % bar;
+  if (inBar === 0){
+    const id = (Math.floor(beat / bar) % 2 === 0) ? el("tA").value : el("tB").value;
+    const c = chordById(id);
+    if (c) YG.strum(chordFreqs(c, TUNING, 440), { gain:.4, seconds:2.4 });
+    trainCount++;
+    schedulePaint(time, () => {
+      el("tCount").textContent = trainCount - 1;
+      YG.announce("Cambia a " + (c ? c.full : ""));
+    });
+  }
+  click(time, inBar === 0);
+  schedulePaint(time, () => lightBeat(el("tBeats"), inBar));
+});
+trainClock.bar = 4;
+trainClock.bpm = YG.store.get("trainBpm", 60);
+el("tBpm").textContent = trainClock.bpm;
+
+el("tUp").onclick   = () => setTrainBpm(trainClock.bpm + 5);
+el("tDown").onclick = () => setTrainBpm(trainClock.bpm - 5);
+function setTrainBpm(v){
+  trainClock.bpm = v;
+  el("tBpm").textContent = trainClock.bpm;
+  YG.store.set("trainBpm", trainClock.bpm);
+}
+
+el("tStart").onclick = () => {
+  if (trainClock.running){
+    trainClock.stop();
+    el("tStart").textContent = "Empezar";
+    el("tStart").dataset.on = "false";
+    const cpm = trainStart ? Math.round((trainCount - 1) / ((Date.now() - trainStart) / 60000)) : 0;
+    if (cpm > 0) YG.toast((trainCount - 1) + " cambios · " + cpm + " por minuto");
+    logPractice();
+    return;
+  }
+  trainCount = 0;
+  trainStart = Date.now();
+  playStart = trainStart;
+  el("tCount").textContent = "0";
+  trainClock.start();
+  el("tStart").textContent = "Parar";
+  el("tStart").dataset.on = "true";
+};
+
+/* Los minutos de práctica se apuntan solos en el diario del inicio. */
+function logPractice(){
+  if (!playStart) return;
+  const mins = (Date.now() - playStart) / 60000;
+  playStart = 0;
+  if (mins >= .5) YG.practice.add(mins);
+}
+
+/* ═══════════════════════════════════════════════════════════
+   6 · ARRANQUE
+   ═══════════════════════════════════════════════════════════ */
+
+document.addEventListener("keydown", e => {
+  if (e.key !== "Escape") return;
+  if (el("playerSheet").classList.contains("open")) closePlayer();
+  else if (el("sheet").classList.contains("open")){ YG.closeSheet(el("sheet")); openId = null; }
+});
+addEventListener("pagehide", () => { progClock.stop(); trainClock.stop(); logPractice(); });
+
+/* acordes.html?nivel=1 llega desde la ruta guiada del inicio */
+const q = new URLSearchParams(location.search);
+if (q.get("nivel") === "1") ui.filter = "n1";
+
+renderFilters();
+renderGrid();
+if (location.hash === "#progresiones"){
+  requestAnimationFrame(() => el("progresiones").scrollIntoView({ block:"start" }));
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,41 @@
+{
+  "name": "Yo Guitarra — afinador, acordes y metrónomo",
+  "short_name": "Yo Guitarra",
+  "description": "Afinador de precisión, acordes con sonido, metrónomo y tu repertorio. Sin cuenta, sin anuncios y sin conexión.",
+  "lang": "es",
+  "dir": "ltr",
+  "start_url": "./index.html",
+  "scope": "./",
+  "id": "/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#0C0C0B",
+  "theme_color": "#0C0C0B",
+  "categories": ["music", "education", "utilities"],
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
+    { "src": "icons/favicon.svg", "sizes": "any", "type": "image/svg+xml" }
+  ],
+  "shortcuts": [
+    {
+      "name": "Afinar",
+      "short_name": "Afinador",
+      "url": "./afinador.html",
+      "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "Metrónomo",
+      "short_name": "Metrónomo",
+      "url": "./metronomo.html",
+      "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "Acordes",
+      "short_name": "Acordes",
+      "url": "./acordes.html",
+      "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }]
+    }
+  ]
+}

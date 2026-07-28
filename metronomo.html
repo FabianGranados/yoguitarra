@@ -1,0 +1,580 @@
+<!DOCTYPE html>
+<html lang="es" data-theme="dark" data-level="aprendiz">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0C0C0B">
+<meta name="description" content="Metrónomo preciso con compases, subdivisiones, tempo por golpeo, entrenador progresivo y compases mudos.">
+<title>Metrónomo — Yo Guitarra</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Yo Guitarra">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/css/app.css">
+<script>
+(function(){
+  var t, l;
+  try{
+    t = JSON.parse(localStorage.getItem("yg.theme") || "null");
+    l = JSON.parse(localStorage.getItem("yg.level") || "null");
+  }catch(e){}
+  if (t !== "dark" && t !== "light")
+    t = matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark";
+  document.documentElement.dataset.theme = t;
+  document.documentElement.dataset.level = l === "taller" ? "taller" : "aprendiz";
+})();
+</script>
+<style>
+.dial{
+  display:flex;flex-direction:column;align-items:center;gap:var(--sp-3);
+  padding:var(--sp-6) var(--sp-4) var(--sp-5);
+  background:radial-gradient(110% 100% at 50% 0%, var(--brand-soft) 0%, transparent 62%), var(--surface);
+}
+.bpm{
+  display:flex;align-items:baseline;gap:var(--sp-2);
+  font-variation-settings:"wdth" 112,"wght" 800;
+}
+.bpm b{font-size:clamp(64px,20vw,104px);line-height:.86;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+.bpm span{font-size:var(--t-sm);letter-spacing:.16em;text-transform:uppercase;color:var(--text-3)}
+.tempo-name{font-size:var(--t-xs);letter-spacing:.16em;text-transform:uppercase;color:var(--text-3)}
+
+.slider{width:100%;max-width:420px;display:flex;align-items:center;gap:var(--sp-3)}
+.slider input[type="range"]{
+  flex:1;-webkit-appearance:none;appearance:none;height:var(--tap);background:none;cursor:pointer;
+}
+.slider input[type="range"]::-webkit-slider-runnable-track{height:4px;border-radius:2px;background:var(--surface-3)}
+.slider input[type="range"]::-moz-range-track{height:4px;border-radius:2px;background:var(--surface-3)}
+.slider input[type="range"]::-webkit-slider-thumb{
+  -webkit-appearance:none;appearance:none;width:26px;height:26px;border-radius:50%;
+  background:var(--brand);border:3px solid var(--surface);margin-top:-11px;
+  box-shadow:0 2px 8px rgba(0,0,0,.3);
+}
+.slider input[type="range"]::-moz-range-thumb{
+  width:26px;height:26px;border-radius:50%;background:var(--brand);
+  border:3px solid var(--surface);box-shadow:0 2px 8px rgba(0,0,0,.3);
+}
+.slider span{font-size:var(--t-xs);color:var(--text-3);font-family:var(--f-mono)}
+
+.pulsos{
+  display:flex;gap:var(--sp-2);justify-content:center;flex-wrap:wrap;
+  padding:var(--sp-4);border-top:1px solid var(--line);background:var(--surface);
+}
+.pulsos i{
+  width:16px;height:16px;border-radius:50%;background:var(--surface-3);display:block;
+  transition:background 80ms linear,transform 80ms linear;
+}
+.pulsos i[data-accent="true"]{box-shadow:inset 0 0 0 2px var(--line-2)}
+.pulsos i[data-on="true"]{background:var(--brand);transform:scale(1.4)}
+.pulsos i[data-accent="true"][data-on="true"]{background:var(--flat)}
+.pulsos i[data-mute="true"]{opacity:.35}
+
+.barra{
+  display:flex;align-items:center;gap:var(--sp-3);flex-wrap:wrap;
+  padding:var(--sp-3) var(--sp-4);border-top:1px solid var(--line);
+  background:var(--surface);font-size:var(--t-xs);color:var(--text-3);
+  letter-spacing:.1em;text-transform:uppercase;
+}
+.barra b{color:var(--text);font-variation-settings:"wght" 600}
+.barra .grow{flex:1}
+
+.presets{display:flex;gap:var(--sp-2);flex-wrap:wrap}
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Saltar al contenido</a>
+
+<div class="shell">
+  <header class="topbar" data-topbar>
+    <a class="wordmark" href="index.html" aria-label="Yo Guitarra, inicio">
+      <span class="yo">Yo</span><span>Guitarra</span>
+    </a>
+  </header>
+
+  <main id="main" tabindex="-1" style="display:flex;flex-direction:column;gap:var(--sp-4)">
+
+    <section class="card flush" aria-label="Metrónomo">
+      <div class="dial">
+        <span class="tempo-name" id="tempoName">Andante</span>
+        <div class="bpm"><b id="bpmOut">90</b><span>BPM</span></div>
+        <div class="row" style="justify-content:center">
+          <div class="stepper">
+            <button id="bDown" type="button" aria-label="Bajar un pulso por minuto">−</button>
+            <div class="val"><b id="bpmMini">90</b><em>Tempo</em></div>
+            <button id="bUp" type="button" aria-label="Subir un pulso por minuto">+</button>
+          </div>
+          <button class="btn" id="tapBtn" type="button">Marcar con el dedo</button>
+        </div>
+        <div class="slider">
+          <span>30</span>
+          <input id="bpmRange" type="range" min="30" max="220" value="90" step="1"
+                 aria-label="Tempo en pulsos por minuto">
+          <span>220</span>
+        </div>
+      </div>
+
+      <div class="pulsos" id="pulsos" role="img" aria-label="Pulsos del compás"></div>
+
+      <div class="barra mono">
+        <span>Compás <b id="barOut">1</b></span>
+        <span class="grow"></span>
+        <span id="sesionOut">—</span>
+      </div>
+    </section>
+
+    <div class="row">
+      <button class="btn primary" id="playBtn" data-on="false" style="flex:2 1 200px">
+        <span class="led"></span><span id="playLabel">Empezar</span>
+      </button>
+      <button class="btn" id="resetBtn" type="button" style="flex:1 1 120px">Reiniciar</button>
+    </div>
+
+    <div class="row">
+      <div class="field">
+        <label for="compasSel">Compás</label>
+        <select id="compasSel"></select>
+        <span class="chev" data-ico="abajo"></span>
+      </div>
+      <div class="field">
+        <label for="subSel">Subdivisión</label>
+        <select id="subSel"></select>
+        <span class="chev" data-ico="abajo"></span>
+      </div>
+    </div>
+
+    <section class="new-only">
+      <h2 class="section-title">Tempos de referencia</h2>
+      <div class="presets" style="margin-top:var(--sp-3)" id="presets"></div>
+      <p class="hint" style="margin-top:var(--sp-3)">
+        Si estás empezando: pon <b>60</b>, toca un solo acorde en cada clic y no subas hasta que
+        salga limpio diez veces seguidas. Ir despacio es la vía rápida.
+      </p>
+    </section>
+
+    <details class="drawer" id="trainDrawer">
+      <summary>Entrenador de tempo <span class="caret" data-ico="abajo"></span></summary>
+      <div class="drawer-body">
+        <p class="hint">Sube el tempo solo, cada tantos compases, hasta el techo que le pongas.
+          Es la forma honesta de saber a qué velocidad tocas de verdad un pasaje.</p>
+        <div class="row">
+          <button class="toggle" id="rampTgl" type="button" aria-pressed="false"><i></i>Subir solo</button>
+          <div class="stepper">
+            <button id="stepDown" type="button" aria-label="Menos pulsos por escalón">−</button>
+            <div class="val"><b id="stepOut">+4</b><em>BPM cada</em></div>
+            <button id="stepUp" type="button" aria-label="Más pulsos por escalón">+</button>
+          </div>
+          <div class="stepper">
+            <button id="everyDown" type="button" aria-label="Menos compases por escalón">−</button>
+            <div class="val"><b id="everyOut">4</b><em>Compases</em></div>
+            <button id="everyUp" type="button" aria-label="Más compases por escalón">+</button>
+          </div>
+        </div>
+        <div class="row">
+          <div class="stepper">
+            <button id="maxDown" type="button" aria-label="Bajar el tempo máximo">−</button>
+            <div class="val"><b id="maxOut">140</b><em>Techo</em></div>
+            <button id="maxUp" type="button" aria-label="Subir el tempo máximo">+</button>
+          </div>
+        </div>
+
+        <div class="section-title">Compases mudos</div>
+        <p class="hint">El metrónomo calla cada tantos compases y tú sigues solo. Cuando vuelve,
+          se ve si te fuiste. Es el ejercicio que más pulso construye y el que menos gusta.</p>
+        <div class="row">
+          <button class="toggle" id="muteTgl" type="button" aria-pressed="false"><i></i>Callar compases</button>
+          <div class="stepper">
+            <button id="muteDown" type="button" aria-label="Menos compases mudos">−</button>
+            <div class="val"><b id="muteOut">1 de 4</b><em>Silencio</em></div>
+            <button id="muteUp" type="button" aria-label="Más compases mudos">+</button>
+          </div>
+        </div>
+
+        <div class="section-title">Sonido</div>
+        <div class="row" style="gap:var(--sp-2)">
+          <div class="seg" role="group" aria-label="Timbre del metrónomo">
+            <button id="sClick" type="button" aria-pressed="true">Clic</button>
+            <button id="sWood" type="button" aria-pressed="false">Madera</button>
+            <button id="sBeep" type="button" aria-pressed="false">Pitido</button>
+          </div>
+        </div>
+      </div>
+    </details>
+
+    <div class="note info">
+      <span data-ico="info"></span>
+      <div><b>Espacio</b> arranca y para · <b>T</b> marca el tempo con el dedo ·
+        <b>↑ ↓</b> mueven un pulso · <b>⇧↑ ⇧↓</b> mueven diez.</div>
+    </div>
+  </main>
+</div>
+
+<script src="assets/js/data.js"></script>
+<script src="assets/js/app.js"></script>
+<script>
+"use strict";
+YG.boot("metronomo");
+
+const el = id => document.getElementById(id);
+document.querySelectorAll("[data-ico]").forEach(n => {
+  n.innerHTML = YG.icon(n.dataset.ico, n.dataset.size ? +n.dataset.size : 16);
+});
+
+/* ═══════════════════════════════════════════════════════════
+   1 · COMPASES Y SUBDIVISIONES
+   Los acentos son lo que convierte una fila de clics en un
+   compás: sin ellos no se distingue un vals de una marcha.
+   ═══════════════════════════════════════════════════════════ */
+
+const COMPASES = [
+  { id:"4/4",   name:"4/4 — cuatro por cuatro",  beats:4, accents:[0] },
+  { id:"3/4",   name:"3/4 — vals",               beats:3, accents:[0] },
+  { id:"2/4",   name:"2/4 — marcha",             beats:2, accents:[0] },
+  { id:"6/8",   name:"6/8 — bambuco, jig",       beats:6, accents:[0,3] },
+  { id:"5/4",   name:"5/4 — cinco por cuatro",   beats:5, accents:[0,3] },
+  { id:"7/8",   name:"7/8 — siete por ocho",     beats:7, accents:[0,3,5] },
+  { id:"1/4",   name:"Sin compás — pulso solo",  beats:1, accents:[] }
+];
+
+const SUBS = [
+  { id:1, name:"Negras — un clic por pulso" },
+  { id:2, name:"Corcheas — dos por pulso" },
+  { id:3, name:"Tresillos — tres por pulso" },
+  { id:4, name:"Semicorcheas — cuatro por pulso" }
+];
+
+/* Las marcas italianas no son decoración: dan una referencia
+   inmediata de qué significa el número que se está viendo. */
+const TEMPOS = [
+  [40,"Grave"], [60,"Larghetto"], [66,"Adagio"], [76,"Andante"],
+  [108,"Moderato"], [120,"Allegro"], [156,"Vivace"], [176,"Presto"], [999,"Prestissimo"]
+];
+const tempoName = b => (TEMPOS.find(t => b < t[0]) || TEMPOS[TEMPOS.length - 1])[1];
+
+const PRESETS = [
+  { bpm:60,  what:"Estudiar despacio" },
+  { bpm:76,  what:"Balada" },
+  { bpm:90,  what:"Bolero" },
+  { bpm:120, what:"Pop y rock" },
+  { bpm:140, what:"Rasgueo rápido" }
+];
+
+/* ═══════════════════════════════════════════════════════════
+   2 · ESTADO
+   ═══════════════════════════════════════════════════════════ */
+
+const st = Object.assign({
+  bpm:90, compas:"4/4", sub:1, sound:"click",
+  ramp:false, step:4, every:4, max:140,
+  muteOn:false, muteEvery:4
+}, YG.store.get("metro", {}));
+
+let running = false, timer = null, nextTime = 0, tickIdx = 0, bar = 0, sessionStart = 0;
+let barsSinceRamp = 0;
+
+const compas = () => COMPASES.find(c => c.id === st.compas) || COMPASES[0];
+
+function save(){ YG.store.set("metro", st); }
+
+/* ═══════════════════════════════════════════════════════════
+   3 · SONIDO
+   Tres timbres. El de madera es un ruido corto pasado por un
+   filtro de banda: suena a claves y se cuela mejor entre
+   cuerdas que un pitido puro.
+   ═══════════════════════════════════════════════════════════ */
+
+let noiseBuf = null;
+function noise(){
+  if (noiseBuf) return noiseBuf;
+  const ctx = YG.audio.context;
+  const n = Math.floor(ctx.sampleRate * .12);
+  noiseBuf = ctx.createBuffer(1, n, ctx.sampleRate);
+  const d = noiseBuf.getChannelData(0);
+  for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1;
+  return noiseBuf;
+}
+
+function beep(time, level, accent){
+  const ctx = YG.audio.context;
+  if (st.sound === "wood"){
+    const src = ctx.createBufferSource();
+    src.buffer = noise();
+    const bp = ctx.createBiquadFilter();
+    bp.type = "bandpass";
+    bp.frequency.value = accent ? 2400 : 1500;
+    bp.Q.value = 9;
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(level * 1.5, time);
+    g.gain.exponentialRampToValueAtTime(.0001, time + .07);
+    src.connect(bp); bp.connect(g); g.connect(ctx.destination);
+    src.start(time); src.stop(time + .09);
+    return;
+  }
+  const osc = ctx.createOscillator(), g = ctx.createGain();
+  if (st.sound === "beep"){
+    osc.type = "sine";
+    osc.frequency.value = accent ? 880 : 660;
+  } else {
+    osc.type = "square";
+    osc.frequency.value = accent ? 1800 : 1150;
+  }
+  const dur = st.sound === "beep" ? .09 : .045;
+  g.gain.setValueAtTime(0, time);
+  g.gain.linearRampToValueAtTime(level, time + .002);
+  g.gain.exponentialRampToValueAtTime(.0001, time + dur);
+  osc.connect(g); g.connect(ctx.destination);
+  osc.start(time); osc.stop(time + dur + .01);
+}
+
+/* ═══════════════════════════════════════════════════════════
+   4 · RELOJ
+   setInterval no sirve para música: se retrasa en cuanto el
+   navegador tiene otra cosa que hacer. Se programa contra el
+   reloj de audio, mirando 150 ms hacia delante.
+   ═══════════════════════════════════════════════════════════ */
+
+const AHEAD = .15;
+
+function schedule(){
+  const ctx = YG.audio.context;
+  const c = compas();
+  const perBar = c.beats * st.sub;
+
+  while (nextTime < ctx.currentTime + AHEAD){
+    const inBar = tickIdx % perBar;
+    const beat = Math.floor(inBar / st.sub);
+    const isBeat = inBar % st.sub === 0;
+    const isAccent = isBeat && c.accents.includes(beat);
+    const muted = st.muteOn && st.muteEvery > 0 && (bar % (st.muteEvery + 1)) === st.muteEvery;
+
+    if (!muted){
+      const level = isAccent ? .5 : (isBeat ? .3 : .16);
+      beep(nextTime, level, isAccent);
+    }
+    paintAt(nextTime, beat, muted);
+
+    nextTime += 60 / st.bpm / st.sub;
+    tickIdx++;
+
+    if (tickIdx % perBar === 0){
+      bar++;
+      barsSinceRamp++;
+      paintBarAt(nextTime, bar + 1, muted);
+      if (st.ramp && barsSinceRamp >= st.every && st.bpm < st.max){
+        barsSinceRamp = 0;
+        setBpm(Math.min(st.max, st.bpm + st.step));
+      }
+    }
+  }
+}
+
+/* El dibujo se dispara cuando suena el clic, no cuando se
+   programa: si no, la pantalla adelanta al oído. */
+function paintAt(time, beat, muted){
+  const delay = (time - YG.audio.context.currentTime) * 1000;
+  setTimeout(() => {
+    const dots = el("pulsos").children;
+    for (let i = 0; i < dots.length; i++){
+      dots[i].dataset.on = String(i === beat);
+      dots[i].dataset.mute = String(!!muted);
+    }
+  }, Math.max(0, delay));
+}
+function paintBarAt(time, n, muted){
+  const delay = (time - YG.audio.context.currentTime) * 1000;
+  setTimeout(() => {
+    el("barOut").textContent = n;
+    el("sesionOut").textContent = muted ? "Compás mudo — sigue tú" : sessionLabel();
+  }, Math.max(0, delay));
+}
+function sessionLabel(){
+  if (!sessionStart) return "—";
+  const s = Math.floor((Date.now() - sessionStart) / 1000);
+  return String(Math.floor(s / 60)).padStart(2, "0") + ":" + String(s % 60).padStart(2, "0");
+}
+
+function start(){
+  if (running) return;
+  YG.audio.context;               /* fuerza el desbloqueo dentro del gesto */
+  running = true;
+  tickIdx = 0; bar = 0; barsSinceRamp = 0;
+  sessionStart = Date.now();
+  nextTime = YG.audio.context.currentTime + .08;
+  schedule();
+  timer = setInterval(schedule, 25);
+  el("playBtn").dataset.on = "true";
+  el("playLabel").textContent = "Parar";
+  YG.announce("Metrónomo en marcha a " + st.bpm + " pulsos por minuto");
+}
+
+function stop(){
+  if (!running) return;
+  running = false;
+  clearInterval(timer); timer = null;
+  el("playBtn").dataset.on = "false";
+  el("playLabel").textContent = "Empezar";
+  [...el("pulsos").children].forEach(d => { d.dataset.on = "false"; d.dataset.mute = "false"; });
+  if (sessionStart){
+    const mins = (Date.now() - sessionStart) / 60000;
+    if (mins >= .5) YG.practice.add(mins);
+    sessionStart = 0;
+  }
+  el("sesionOut").textContent = "—";
+}
+
+/* ═══════════════════════════════════════════════════════════
+   5 · CONTROLES
+   ═══════════════════════════════════════════════════════════ */
+
+function setBpm(v){
+  st.bpm = Math.max(30, Math.min(220, Math.round(v)));
+  el("bpmOut").textContent = st.bpm;
+  el("bpmMini").textContent = st.bpm;
+  el("bpmRange").value = st.bpm;
+  el("tempoName").textContent = tempoName(st.bpm);
+  save();
+}
+
+function renderPulsos(){
+  const c = compas();
+  const box = el("pulsos");
+  box.innerHTML = "";
+  for (let i = 0; i < c.beats; i++){
+    const d = document.createElement("i");
+    if (c.accents.includes(i)) d.dataset.accent = "true";
+    box.appendChild(d);
+  }
+  box.setAttribute("aria-label", "Compás de " + c.beats + (c.beats === 1 ? " pulso" : " pulsos"));
+}
+
+el("compasSel").innerHTML = COMPASES.map(c =>
+  '<option value="' + c.id + '">' + YG.esc(c.name) + '</option>').join("");
+el("compasSel").value = st.compas;
+el("compasSel").onchange = e => {
+  st.compas = e.target.value;
+  renderPulsos();
+  tickIdx = 0; bar = 0;
+  save();
+};
+
+el("subSel").innerHTML = SUBS.map(s =>
+  '<option value="' + s.id + '">' + YG.esc(s.name) + '</option>').join("");
+el("subSel").value = st.sub;
+el("subSel").onchange = e => { st.sub = +e.target.value; tickIdx = 0; save(); };
+
+el("bpmRange").oninput = e => setBpm(+e.target.value);
+el("bUp").onclick   = () => setBpm(st.bpm + 1);
+el("bDown").onclick = () => setBpm(st.bpm - 1);
+el("playBtn").onclick = () => { running ? stop() : start(); };
+el("resetBtn").onclick = () => {
+  tickIdx = 0; bar = 0; barsSinceRamp = 0;
+  el("barOut").textContent = "1";
+  YG.toast("Compás reiniciado");
+};
+
+el("presets").innerHTML = PRESETS.map(p =>
+  '<button class="chip" type="button" data-b="' + p.bpm + '">' +
+  p.bpm + ' · ' + YG.esc(p.what) + '</button>').join("");
+el("presets").querySelectorAll("button").forEach(b => {
+  b.onclick = () => setBpm(+b.dataset.b);
+});
+
+/* ── Tempo por golpeo ──
+   Se promedian los últimos intervalos y se descartan los que
+   se salen de rango: un golpe despistado no debe mandar. */
+let taps = [];
+function tap(){
+  const now = performance.now();
+  taps = taps.filter(t => now - t < 2600);
+  taps.push(now);
+  if (taps.length < 2){
+    el("tapBtn").textContent = "Sigue marcando…";
+    return;
+  }
+  const gaps = [];
+  for (let i = 1; i < taps.length; i++) gaps.push(taps[i] - taps[i - 1]);
+  const avg = gaps.reduce((a, b) => a + b, 0) / gaps.length;
+  const good = gaps.filter(g => Math.abs(g - avg) < avg * .35);
+  const useful = good.length ? good : gaps;
+  const mean = useful.reduce((a, b) => a + b, 0) / useful.length;
+  setBpm(60000 / mean);
+  el("tapBtn").textContent = "Marcar con el dedo";
+}
+el("tapBtn").onclick = tap;
+
+/* ── Entrenador ── */
+function bindStep(btnId, key, delta, min, max, fmt){
+  el(btnId).onclick = () => {
+    st[key] = Math.max(min, Math.min(max, st[key] + delta));
+    fmt();
+    save();
+  };
+}
+const paintTrain = () => {
+  el("stepOut").textContent = "+" + st.step;
+  el("everyOut").textContent = st.every;
+  el("maxOut").textContent = st.max;
+  el("muteOut").textContent = "1 de " + (st.muteEvery + 1);
+};
+bindStep("stepUp",   "step",  1,  1, 20, paintTrain);
+bindStep("stepDown", "step", -1,  1, 20, paintTrain);
+bindStep("everyUp",  "every", 1,  1, 32, paintTrain);
+bindStep("everyDown","every",-1,  1, 32, paintTrain);
+bindStep("maxUp",    "max",   5, 40, 220, paintTrain);
+bindStep("maxDown",  "max",  -5, 40, 220, paintTrain);
+bindStep("muteUp",   "muteEvery", 1, 1, 8, paintTrain);
+bindStep("muteDown", "muteEvery",-1, 1, 8, paintTrain);
+
+function bindToggle(id, key){
+  const b = el(id);
+  b.setAttribute("aria-pressed", String(!!st[key]));
+  b.onclick = () => {
+    st[key] = !st[key];
+    b.setAttribute("aria-pressed", String(st[key]));
+    if (key === "ramp") barsSinceRamp = 0;
+    save();
+  };
+}
+bindToggle("rampTgl", "ramp");
+bindToggle("muteTgl", "muteOn");
+
+const SOUNDS = { sClick:"click", sWood:"wood", sBeep:"beep" };
+Object.keys(SOUNDS).forEach(id => {
+  el(id).onclick = () => {
+    st.sound = SOUNDS[id];
+    Object.keys(SOUNDS).forEach(k => el(k).setAttribute("aria-pressed", String(k === id)));
+    beep(YG.audio.context.currentTime + .02, .45, true);
+    save();
+  };
+});
+
+document.addEventListener("keydown", e => {
+  if (/^(SELECT|INPUT|TEXTAREA)$/.test(e.target.tagName)) return;
+  if (e.code === "Space"){ e.preventDefault(); running ? stop() : start(); }
+  else if (e.key === "t" || e.key === "T") tap();
+  else if (e.key === "ArrowUp"){ e.preventDefault(); setBpm(st.bpm + (e.shiftKey ? 10 : 1)); }
+  else if (e.key === "ArrowDown"){ e.preventDefault(); setBpm(st.bpm - (e.shiftKey ? 10 : 1)); }
+});
+
+addEventListener("pagehide", stop);
+document.addEventListener("visibilitychange", () => {
+  /* el navegador estrangula los temporizadores en segundo plano
+     y el compás se descuadra: mejor parar que sonar mal */
+  if (document.hidden && running) stop();
+});
+
+/* ── Arranque ── */
+renderPulsos();
+setBpm(st.bpm);
+Object.keys(SOUNDS).forEach(k => el(k).setAttribute("aria-pressed", String(SOUNDS[k] === st.sound)));
+paintTrain();
+setInterval(() => { if (running && sessionStart) el("sesionOut").textContent = sessionLabel(); }, 1000);
+
+/* metronomo.html?bpm=112 llega desde la ficha de una pieza */
+const qBpm = parseInt(new URLSearchParams(location.search).get("bpm"), 10);
+if (!isNaN(qBpm)) setBpm(qBpm);
+</script>
+</body>
+</html>

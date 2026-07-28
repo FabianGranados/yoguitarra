@@ -1,0 +1,780 @@
+<!DOCTYPE html>
+<html lang="es" data-theme="dark" data-level="aprendiz">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0C0C0B">
+<meta name="description" content="Tu repertorio guardado en tu dispositivo: tablaturas, partituras y notas de estudio. Sin servidor y sin conexión.">
+<title>Biblioteca — Yo Guitarra</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Yo Guitarra">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/css/app.css">
+<script>
+(function(){
+  var t, l;
+  try{
+    t = JSON.parse(localStorage.getItem("yg.theme") || "null");
+    l = JSON.parse(localStorage.getItem("yg.level") || "null");
+  }catch(e){}
+  if (t !== "dark" && t !== "light")
+    t = matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark";
+  document.documentElement.dataset.theme = t;
+  document.documentElement.dataset.level = l === "taller" ? "taller" : "aprendiz";
+})();
+</script>
+<style>
+.searchbox{
+  display:flex;align-items:center;gap:var(--sp-3);flex:1 1 200px;
+  min-height:var(--tap);padding:0 var(--sp-3);
+  border:1px solid var(--line);border-radius:var(--r-md);background:var(--surface);
+}
+.searchbox:focus-within{border-color:var(--line-2)}
+.searchbox input{flex:1;min-width:0;background:none;border:0;color:var(--text);font-family:inherit;font-size:16px;padding:var(--sp-3) 0}
+.searchbox input:focus{outline:none}
+.searchbox input::placeholder{color:var(--text-3)}
+.searchbox svg{color:var(--text-3)}
+
+.drop{
+  border:1px dashed var(--line-2);border-radius:var(--r-lg);background:var(--surface);
+  padding:var(--sp-8) var(--sp-4);text-align:center;
+  display:flex;flex-direction:column;align-items:center;gap:var(--sp-3);
+  transition:border-color var(--dur-2),background var(--dur-2);
+}
+.drop.over{border-color:var(--brand);background:var(--brand-soft)}
+.drop p{color:var(--text-2);font-size:var(--t-sm);line-height:1.6;max-width:44ch}
+.drop .formats{font-size:var(--t-xs);letter-spacing:.12em;text-transform:uppercase;color:var(--text-3)}
+
+.list{display:flex;flex-direction:column;overflow:hidden}
+.item{
+  display:flex;align-items:center;gap:var(--sp-3);
+  padding:var(--sp-3) var(--sp-4);min-height:64px;
+  border:0;border-bottom:1px solid var(--line);
+  background:none;color:var(--text);text-align:left;font-family:inherit;
+  width:100%;cursor:pointer;touch-action:manipulation;
+  transition:background var(--dur-1);
+}
+.item:last-child{border-bottom:0}
+.item:focus-visible{outline-offset:-3px}
+.item .kind{
+  width:36px;height:44px;flex:0 0 auto;border:1px solid var(--line-2);border-radius:var(--r-sm);
+  display:grid;place-items:center;background:var(--surface-2);
+  font-family:var(--f-mono);font-size:9px;letter-spacing:.04em;color:var(--text-3);
+}
+.item .kind.pdf{color:var(--flat)}
+.item .kind.text{color:var(--brand)}
+.item .kind.image{color:var(--sharp)}
+.item .body{flex:1;min-width:0}
+.item .t{font-size:var(--t-md);font-variation-settings:"wght" 600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.item .s{font-size:var(--t-xs);color:var(--text-3);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.item .s b{color:var(--text-2);font-weight:400}
+.item .star{flex:0 0 auto;color:var(--text-3)}
+.item .star.on{color:var(--brand)}
+@media (hover:hover){ .item:hover{background:var(--surface-2)} }
+
+.viewer{border:1px solid var(--line);border-radius:var(--r-md);background:var(--surface-2);overflow:hidden}
+.viewer iframe{display:block;width:100%;height:60vh;border:0;background:#fff}
+.viewer img{display:block;width:100%;height:auto}
+.viewer pre{
+  margin:0;padding:var(--sp-4);overflow:auto;max-height:60vh;
+  font-family:var(--f-mono);font-size:var(--t-xs);line-height:1.7;
+  color:var(--text);white-space:pre;tab-size:4;
+}
+.viewer .none{padding:var(--sp-7) var(--sp-4);text-align:center;color:var(--text-2);font-size:var(--t-sm);line-height:1.6}
+
+.filestrip{display:flex;gap:var(--sp-2);flex-wrap:wrap}
+.filetab{
+  display:flex;align-items:center;min-height:36px;padding:0 var(--sp-3);
+  border:1px solid var(--line);border-radius:var(--r-md);background:var(--surface-2);
+  color:var(--text-2);font-family:inherit;font-size:var(--t-xs);cursor:pointer;max-width:100%;
+}
+.filetab span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:150px}
+.filetab[aria-pressed="true"]{color:var(--brand);border-color:color-mix(in srgb,var(--brand) 38%, var(--line))}
+
+.foot{display:flex;align-items:center;gap:var(--sp-3);flex-wrap:wrap;padding:0 var(--sp-1);font-size:var(--t-xs);color:var(--text-3)}
+.foot .grow{flex:1}
+.bar{width:100%;height:4px;background:var(--surface-3);border-radius:2px;overflow:hidden;margin-top:6px}
+.bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--text-3),var(--brand))}
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Saltar al contenido</a>
+
+<div class="shell wide">
+  <header class="topbar" data-topbar>
+    <a class="wordmark" href="index.html" aria-label="Yo Guitarra, inicio">
+      <span class="yo">Yo</span><span>Guitarra</span>
+    </a>
+  </header>
+
+  <main id="main" tabindex="-1" style="display:flex;flex-direction:column;gap:var(--sp-4)">
+
+    <div class="page-head">
+      <span class="eyebrow">Tu repertorio</span>
+      <h1>Lo que estás tocando, en un sitio</h1>
+    </div>
+
+    <div class="note info" id="privacyStrip">
+      <span data-ico="info"></span>
+      <div><b>Nada de esto sale de tu dispositivo.</b> Los archivos se guardan en el almacenamiento
+        del navegador: no hay servidor, no se suben, nadie más los ve. Haz un respaldo de vez en
+        cuando — si borras los datos del navegador, se van con ellos.</div>
+      <button class="close" id="privacyX" type="button" aria-label="Ocultar aviso">✕</button>
+    </div>
+
+    <div class="row">
+      <button class="btn primary" id="addBtn" type="button">Añadir pieza</button>
+      <div class="searchbox">
+        <span data-ico="buscar"></span>
+        <input id="q" type="search" placeholder="Buscar por título, autor o etiqueta…" autocomplete="off" aria-label="Buscar en el repertorio">
+      </div>
+    </div>
+
+    <div class="chips" id="chipsRow" role="group" aria-label="Filtrar por instrumento"></div>
+
+    <div class="drop" id="dropZone">
+      <span data-ico="biblioteca" data-size="30" style="color:var(--text-3)"></span>
+      <h3 id="dropTitle">Tu biblioteca está vacía</h3>
+      <p id="dropText">Arrastra aquí tus tablaturas o púlsalo para elegirlas. Cada pieza guarda su
+        afinación, su cejilla y su tempo de estudio — y desde ella saltas al afinador y al
+        metrónomo ya configurados.</p>
+      <button class="btn" id="dropBtn" type="button">Elegir archivos</button>
+      <div class="formats mono">PDF · Imagen · Texto · MusicXML · Guitar Pro · MIDI</div>
+    </div>
+
+    <div class="card list hidden" id="listBox"></div>
+
+    <div class="foot">
+      <div style="flex:1 1 100%">
+        <span id="storeLabel">Almacenamiento —</span>
+        <span class="bar"><i id="storeBar"></i></span>
+      </div>
+      <span id="countLabel">0 piezas</span>
+      <span class="grow"></span>
+      <button class="btn sm ghost" id="exportBtn" type="button">Exportar respaldo</button>
+      <button class="btn sm ghost" id="importBtn" type="button">Importar</button>
+    </div>
+
+    <input type="file" id="filePicker" multiple class="hidden"
+      accept=".pdf,.png,.jpg,.jpeg,.webp,.gif,.txt,.tab,.crd,.pro,.chopro,.xml,.musicxml,.mxl,.gp,.gp3,.gp4,.gp5,.gpx,.mid,.midi,application/pdf,image/*,text/*">
+    <input type="file" id="backupPicker" accept=".json,application/json" class="hidden">
+  </main>
+</div>
+
+<!-- Ficha de la pieza -->
+<div class="sheet wide" id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
+  <div class="sheet-inner">
+    <div class="sheet-head">
+      <h2 id="sheetTitle">Pieza</h2>
+      <button class="btn sm ghost" id="favBtn" type="button" aria-pressed="false" aria-label="Marcar como favorita"></button>
+      <button class="btn sm ghost" id="closeBtn" type="button" aria-label="Cerrar la ficha">✕</button>
+    </div>
+    <div class="sheet-body">
+      <div class="filestrip" id="fileStrip"></div>
+      <div class="viewer" id="viewer"></div>
+
+      <div class="section-title">Ficha</div>
+      <div class="grid two">
+        <div class="fld"><label for="fTitle">Título</label><input id="fTitle" type="text" placeholder="Sin título"></div>
+        <div class="fld"><label for="fArtist">Autor o intérprete</label><input id="fArtist" type="text" placeholder="—"></div>
+        <div class="fld"><label for="fInst">Instrumento</label><select id="fInst"></select></div>
+        <div class="fld"><label for="fTuning">Afinación</label><select id="fTuning"></select></div>
+        <div class="fld"><label for="fCapo">Cejilla (traste)</label><input id="fCapo" type="number" inputmode="numeric" min="0" max="12" step="1" value="0"></div>
+        <div class="fld pro-only"><label for="fA4">Referencia A4 (Hz)</label><input id="fA4" type="number" inputmode="decimal" min="415" max="466" step="0.5" value="440"></div>
+        <div class="fld"><label for="fTempo">Tempo objetivo (BPM)</label><input id="fTempo" type="number" inputmode="numeric" min="20" max="300" step="1" placeholder="—"></div>
+        <div class="fld"><label for="fTempoNow">Tempo actual (BPM)</label><input id="fTempoNow" type="number" inputmode="numeric" min="20" max="300" step="1" placeholder="—"></div>
+        <div class="fld" style="grid-column:1/-1"><label for="fTags">Etiquetas (separadas por coma)</label><input id="fTags" type="text" placeholder="bambuco, estudio, difícil"></div>
+        <div class="fld" style="grid-column:1/-1">
+          <label for="fNotes">Notas de estudio</label>
+          <textarea id="fNotes" placeholder="Compás 17 al 24 con metrónomo a 68. La cejilla del segundo traste desafina la tercera cuerda: revisar cejuela."></textarea>
+        </div>
+      </div>
+
+      <div class="section-title">Acciones</div>
+      <div class="row">
+        <a class="btn primary" id="tuneBtn" href="afinador.html">Afinar para esta pieza</a>
+        <a class="btn" id="metroBtn" href="metronomo.html">Estudiar con metrónomo</a>
+        <button class="btn" id="sessionBtn" type="button">Registrar sesión</button>
+        <button class="btn ghost" id="addFileBtn" type="button">Añadir archivo</button>
+        <button class="btn ghost" id="dlBtn" type="button">Descargar</button>
+        <button class="btn danger" id="delBtn" type="button">Eliminar</button>
+      </div>
+      <p class="hint mono" id="statsLine"></p>
+    </div>
+  </div>
+</div>
+
+<script src="assets/js/data.js"></script>
+<script src="assets/js/app.js"></script>
+<script>
+"use strict";
+YG.boot("biblioteca");
+
+const el = id => document.getElementById(id);
+document.querySelectorAll("[data-ico]").forEach(n => {
+  n.innerHTML = YG.icon(n.dataset.ico, n.dataset.size ? +n.dataset.size : 18);
+});
+
+/* ═══════════════════════════════════════════════════════════
+   1 · BASE DE DATOS LOCAL
+   Dos almacenes: la ficha de cada pieza va aparte de los
+   archivos, para poder listar el repertorio sin cargar decenas
+   de megas de PDF en memoria.
+   ═══════════════════════════════════════════════════════════ */
+
+const DB_NAME = "yoguitarra-lib", DB_VER = 1;
+let db = null;
+
+function openDB(){
+  return new Promise((res, rej) => {
+    const r = indexedDB.open(DB_NAME, DB_VER);
+    r.onupgradeneeded = e => {
+      const d = e.target.result;
+      if (!d.objectStoreNames.contains("pieces")){
+        const p = d.createObjectStore("pieces", { keyPath:"id" });
+        p.createIndex("updatedAt", "updatedAt");
+      }
+      if (!d.objectStoreNames.contains("files")){
+        const f = d.createObjectStore("files", { keyPath:"id" });
+        f.createIndex("pieceId", "pieceId");
+      }
+    };
+    r.onsuccess = () => res(r.result);
+    r.onerror  = () => rej(r.error);
+  });
+}
+const tx  = (store, mode) => db.transaction(store, mode).objectStore(store);
+const req = r => new Promise((res, rej) => { r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
+
+const uid = () => (crypto.randomUUID ? crypto.randomUUID()
+  : "id-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 9));
+
+const allPieces = () => req(tx("pieces", "readonly").getAll());
+const getPiece  = id => req(tx("pieces", "readonly").get(id));
+const filesOf   = id => req(tx("files", "readonly").index("pieceId").getAll(id));
+const putFile   = f  => req(tx("files", "readwrite").put(f));
+function putPiece(p){ p.updatedAt = Date.now(); return req(tx("pieces", "readwrite").put(p)); }
+
+async function removePiece(id){
+  const fs = await filesOf(id);
+  const t = db.transaction(["pieces", "files"], "readwrite");
+  fs.forEach(f => t.objectStore("files").delete(f.id));
+  t.objectStore("pieces").delete(id);
+  return new Promise((res, rej) => { t.oncomplete = res; t.onerror = () => rej(t.error); });
+}
+
+/* ═══════════════════════════════════════════════════════════
+   2 · TIPOS DE ARCHIVO
+   ═══════════════════════════════════════════════════════════ */
+
+function kindOf(name, type){
+  const ext = (String(name).split(".").pop() || "").toLowerCase();
+  if (ext === "pdf" || type === "application/pdf") return "pdf";
+  if (/^image\//.test(type) || ["png","jpg","jpeg","webp","gif","heic"].includes(ext)) return "image";
+  if (["txt","tab","crd","pro","chopro","text"].includes(ext) || /^text\/plain/.test(type)) return "text";
+  if (["xml","musicxml","mxl"].includes(ext)) return "score";
+  if (["gp","gp3","gp4","gp5","gpx"].includes(ext)) return "gp";
+  if (["mid","midi"].includes(ext)) return "midi";
+  return "other";
+}
+const KIND_LABEL = { pdf:"PDF", image:"IMG", text:"TAB", score:"XML", gp:"GP", midi:"MIDI", other:"FILE" };
+
+function humanSize(b){
+  if (b < 1024) return b + " B";
+  if (b < 1048576) return (b / 1024).toFixed(0) + " KB";
+  return (b / 1048576).toFixed(1) + " MB";
+}
+
+/* ═══════════════════════════════════════════════════════════
+   3 · ESTADO
+   ═══════════════════════════════════════════════════════════ */
+
+const ui = { pieces:[], query:"", filter:"all", current:null, curFiles:[], curFileIdx:0, blobUrl:null };
+const MAX_FILE = 60 * 1024 * 1024;
+
+/* ═══════════════════════════════════════════════════════════
+   4 · ALTA DE ARCHIVOS
+   ═══════════════════════════════════════════════════════════ */
+
+const titleFromName = n => n.replace(/\.[^.]+$/, "").replace(/[_-]+/g, " ").trim() || "Sin título";
+
+async function ingest(fileList){
+  const files = [...fileList];
+  if (!files.length) return;
+  let added = 0;
+
+  for (const f of files){
+    if (f.size > MAX_FILE){
+      YG.toast("«" + f.name + "» pesa más de 60 MB y se omitió");
+      continue;
+    }
+    const pieceId = uid(), now = Date.now();
+    await putPiece({
+      id:pieceId,
+      title:titleFromName(f.name), artist:"",
+      instrument:YG.store.get("inst", "guitar6"), tuningId:"std",
+      capo:0, a4:440, tempo:null, tempoNow:null,
+      tags:[], notes:"", fav:false, sessions:0,
+      createdAt:now, updatedAt:now, openedAt:null,
+      mainKind:kindOf(f.name, f.type)
+    });
+    await putFile({
+      id:uid(), pieceId, name:f.name, type:f.type || "", size:f.size,
+      kind:kindOf(f.name, f.type), blob:f, addedAt:now
+    });
+    added++;
+  }
+
+  await refresh();
+  if (added) YG.toast(added === 1 ? "1 pieza añadida" : added + " piezas añadidas");
+}
+
+async function addFileToCurrent(fileList){
+  if (!ui.current) return;
+  for (const f of [...fileList]){
+    if (f.size > MAX_FILE){ YG.toast("«" + f.name + "» supera los 60 MB"); continue; }
+    await putFile({
+      id:uid(), pieceId:ui.current.id, name:f.name, type:f.type || "",
+      size:f.size, kind:kindOf(f.name, f.type), blob:f, addedAt:Date.now()
+    });
+  }
+  await openPiece(ui.current.id);
+  updateStorage();
+  YG.toast("Archivo añadido");
+}
+
+/* ═══════════════════════════════════════════════════════════
+   5 · LISTADO
+   ═══════════════════════════════════════════════════════════ */
+
+async function refresh(){
+  ui.pieces = await allPieces();
+  ui.pieces.sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+  renderChips();
+  renderList();
+  updateStorage();
+}
+
+function visiblePieces(){
+  const q = ui.query.trim().toLowerCase();
+  return ui.pieces.filter(p => {
+    if (ui.filter === "fav" && !p.fav) return false;
+    if (ui.filter !== "all" && ui.filter !== "fav" && p.instrument !== ui.filter) return false;
+    if (!q) return true;
+    return [p.title, p.artist, (p.tags || []).join(" "), p.notes].join(" ").toLowerCase().includes(q);
+  });
+}
+
+function renderChips(){
+  const box = el("chipsRow");
+  box.innerHTML = "";
+  if (!ui.pieces.length) return;
+  const used = [...new Set(ui.pieces.map(p => p.instrument))];
+  const opts = [{ id:"all", name:"Todas" }, { id:"fav", name:"Favoritas" }]
+    .concat(used.map(id => ({ id, name:instById(id).short })));
+  box.innerHTML = opts.map(o =>
+    '<button class="chip" type="button" data-f="' + o.id + '" aria-pressed="' +
+    (ui.filter === o.id) + '">' + YG.esc(o.name) + '</button>').join("");
+  box.querySelectorAll("button").forEach(b => {
+    b.onclick = () => { ui.filter = b.dataset.f; renderChips(); renderList(); };
+  });
+}
+
+function metaLine(p){
+  const inst = instById(p.instrument);
+  const tun = tuningById(inst, p.tuningId);
+  const bits = ["<b>" + YG.esc(tun.name.split(" — ")[0]) + "</b>"];
+  if (p.capo) bits.push("cejilla " + p.capo);
+  if (p.a4 && p.a4 !== 440) bits.push("A4 " + p.a4);
+  if (p.tempo) bits.push((p.tempoNow ? p.tempoNow + "→" : "") + p.tempo + " bpm");
+  if (p.sessions) bits.push(p.sessions + (p.sessions === 1 ? " sesión" : " sesiones"));
+  return bits.join(" · ");
+}
+
+function renderList(){
+  const list = el("listBox"), drop = el("dropZone");
+  const vis = visiblePieces();
+
+  el("countLabel").textContent = ui.pieces.length + (ui.pieces.length === 1 ? " pieza" : " piezas");
+
+  if (!ui.pieces.length){
+    list.classList.add("hidden");
+    drop.classList.remove("hidden");
+    return;
+  }
+  drop.classList.add("hidden");
+  list.classList.remove("hidden");
+
+  if (!vis.length){
+    list.innerHTML =
+      '<div class="empty"><h3>Nada coincide</h3>' +
+      '<p>Prueba con otro término o quita el filtro de instrumento.</p></div>';
+    return;
+  }
+  list.innerHTML = vis.map(p => {
+    const k = p.mainKind || "other";
+    return '<button class="item" type="button" data-id="' + p.id + '">' +
+      '<span class="kind ' + k + '">' + (KIND_LABEL[k] || "FILE") + '</span>' +
+      '<span class="body"><span class="t">' + YG.esc(p.title || "Sin título") + '</span>' +
+      '<span class="s">' + (p.artist ? YG.esc(p.artist) + " · " : "") + metaLine(p) + '</span></span>' +
+      '<span class="star' + (p.fav ? " on" : "") + '">' + YG.icon("estrella", 17) + '</span>' +
+    '</button>';
+  }).join("");
+  list.querySelectorAll(".item").forEach(b => {
+    b.onclick = () => openPiece(b.dataset.id, b);
+  });
+}
+
+/* ═══════════════════════════════════════════════════════════
+   6 · FICHA Y VISOR
+   ═══════════════════════════════════════════════════════════ */
+
+function revokeBlob(){
+  if (ui.blobUrl){ URL.revokeObjectURL(ui.blobUrl); ui.blobUrl = null; }
+}
+
+async function openPiece(id, opener){
+  const p = await getPiece(id);
+  if (!p) return;
+  ui.current = p;
+  ui.curFiles = await filesOf(id);
+  ui.curFileIdx = 0;
+
+  p.openedAt = Date.now();
+  await putPiece(p);
+
+  el("sheetTitle").textContent = p.title || "Sin título";
+  paintFav();
+  el("fTitle").value = p.title || "";
+  el("fArtist").value = p.artist || "";
+  el("fCapo").value = p.capo || 0;
+  el("fA4").value = p.a4 || 440;
+  el("fTempo").value = p.tempo || "";
+  el("fTempoNow").value = p.tempoNow || "";
+  el("fTags").value = (p.tags || []).join(", ");
+  el("fNotes").value = p.notes || "";
+
+  buildInstSelects(p.instrument, p.tuningId);
+  renderFileStrip();
+  renderViewer();
+  renderStats();
+  updateLinks();
+
+  YG.openSheet(el("sheet"), opener);
+}
+
+function closeSheet(){
+  revokeBlob();
+  YG.closeSheet(el("sheet"));
+  ui.current = null;
+  refresh();
+}
+
+function paintFav(){
+  const on = !!(ui.current && ui.current.fav);
+  const b = el("favBtn");
+  b.innerHTML = YG.icon("estrella", 16);
+  b.style.color = on ? "var(--brand)" : "";
+  b.setAttribute("aria-pressed", String(on));
+  b.setAttribute("aria-label", on ? "Quitar de favoritas" : "Marcar como favorita");
+}
+
+function buildInstSelects(instId, tunId){
+  const si = el("fInst"), stg = el("fTuning");
+  si.innerHTML = INSTRUMENTS.map(i =>
+    '<option value="' + i.id + '">' + YG.esc(i.name) + '</option>').join("");
+  si.value = instId;
+
+  const fillT = () => {
+    const inst = instById(si.value);
+    stg.innerHTML = inst.tunings.map(t =>
+      '<option value="' + t.id + '">' + YG.esc(t.name) + '</option>').join("");
+    stg.value = inst.tunings.some(t => t.id === tunId) ? tunId : inst.tunings[0].id;
+  };
+  fillT();
+  si.onchange = () => { tunId = null; fillT(); saveForm(); };
+  stg.onchange = saveForm;
+}
+
+function renderFileStrip(){
+  const box = el("fileStrip");
+  box.innerHTML = "";
+  if (ui.curFiles.length <= 1) return;
+  box.innerHTML = ui.curFiles.map((f, i) =>
+    '<button class="filetab" type="button" data-i="' + i + '" aria-pressed="' +
+    (i === ui.curFileIdx) + '"><span>' + YG.esc(f.name) + '</span></button>').join("");
+  box.querySelectorAll("button").forEach(b => {
+    b.onclick = () => { ui.curFileIdx = +b.dataset.i; renderFileStrip(); renderViewer(); };
+  });
+}
+
+async function renderViewer(){
+  const v = el("viewer");
+  revokeBlob();
+  const f = ui.curFiles[ui.curFileIdx];
+  if (!f){
+    v.innerHTML = '<div class="none">Esta pieza no tiene archivos todavía. Usa <b>Añadir archivo</b> para adjuntar la tablatura.</div>';
+    return;
+  }
+  if (f.kind === "text"){
+    v.innerHTML = "<pre></pre>";
+    v.firstChild.textContent = await f.blob.text();
+    return;
+  }
+  ui.blobUrl = URL.createObjectURL(f.blob);
+  if (f.kind === "image"){
+    v.innerHTML = '<img alt="' + YG.esc(f.name) + '" src="' + ui.blobUrl + '">';
+  } else if (f.kind === "pdf"){
+    v.innerHTML = '<iframe title="' + YG.esc(f.name) + '" src="' + ui.blobUrl + '"></iframe>';
+  } else {
+    const what = f.kind === "gp" ? "Guitar Pro"
+      : (f.kind === "score" ? "MusicXML" : (f.kind === "midi" ? "MIDI" : "Este formato"));
+    v.innerHTML = '<div class="none"><b>' + what + ' guardado.</b><br>' +
+      'Todavía no se dibuja en pantalla — la lectura de partitura con ritmo llega más adelante. ' +
+      'Mientras tanto puedes descargarlo y abrirlo en tu editor.<br><br>' +
+      '<span class="mono">' + YG.esc(f.name) + ' · ' + humanSize(f.size) + '</span></div>';
+  }
+}
+
+function renderStats(){
+  const p = ui.current;
+  if (!p) return;
+  const d = t => t ? new Date(t).toLocaleDateString("es", { day:"2-digit", month:"short", year:"numeric" }) : "—";
+  const total = ui.curFiles.reduce((a, f) => a + f.size, 0);
+  el("statsLine").textContent =
+    "Añadida " + d(p.createdAt) + " · " + ui.curFiles.length +
+    (ui.curFiles.length === 1 ? " archivo" : " archivos") + " · " + humanSize(total) +
+    (p.sessions ? " · " + p.sessions + (p.sessions === 1 ? " sesión" : " sesiones") : "");
+}
+
+/* Los dos saltos que hacen útil la ficha: afinador y metrónomo
+   abiertos ya con los ajustes de esta pieza. */
+function updateLinks(){
+  if (!ui.current) return;
+  const q = new URLSearchParams({
+    inst: el("fInst").value,
+    tuning: el("fTuning").value,
+    capo: String(parseInt(el("fCapo").value, 10) || 0),
+    a4: String(parseFloat(el("fA4").value) || 440)
+  });
+  el("tuneBtn").href = "afinador.html?" + q.toString();
+  const bpm = parseInt(el("fTempoNow").value, 10) || parseInt(el("fTempo").value, 10);
+  el("metroBtn").href = "metronomo.html" + (bpm ? "?bpm=" + bpm : "");
+}
+
+async function saveForm(){
+  const p = ui.current;
+  if (!p) return;
+  p.title = el("fTitle").value.trim();
+  p.artist = el("fArtist").value.trim();
+  p.instrument = el("fInst").value;
+  p.tuningId = el("fTuning").value;
+  p.capo = Math.max(0, Math.min(12, parseInt(el("fCapo").value, 10) || 0));
+  p.a4 = Math.max(415, Math.min(466, parseFloat(el("fA4").value) || 440));
+  p.tempo = parseInt(el("fTempo").value, 10) || null;
+  p.tempoNow = parseInt(el("fTempoNow").value, 10) || null;
+  p.tags = el("fTags").value.split(",").map(s => s.trim()).filter(Boolean);
+  p.notes = el("fNotes").value;
+  await putPiece(p);
+  el("sheetTitle").textContent = p.title || "Sin título";
+  updateLinks();
+}
+
+/* ═══════════════════════════════════════════════════════════
+   7 · RESPALDO
+   El almacenamiento del navegador se puede vaciar: en iOS,
+   Safari descarta los datos de un sitio poco usado si la app no
+   está instalada en la pantalla de inicio. Exportar es la única
+   red de seguridad, y también la forma de mudarse de teléfono.
+   ═══════════════════════════════════════════════════════════ */
+
+const blobToDataURL = b => new Promise((res, rej) => {
+  const r = new FileReader();
+  r.onload = () => res(r.result);
+  r.onerror = () => rej(r.error);
+  r.readAsDataURL(b);
+});
+
+function dataURLToBlob(u){
+  const [head, b64] = u.split(",");
+  const mime = (head.match(/:(.*?);/) || [, ""])[1];
+  const bin = atob(b64);
+  const arr = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+  return new Blob([arr], { type:mime });
+}
+
+async function exportBackup(){
+  YG.toast("Preparando respaldo…");
+  const pieces = await allPieces();
+  const out = { app:"yoguitarra-lib", version:1, exportedAt:new Date().toISOString(), pieces:[] };
+  for (const p of pieces){
+    const files = [];
+    for (const f of await filesOf(p.id)){
+      files.push({ id:f.id, name:f.name, type:f.type, size:f.size, kind:f.kind,
+        addedAt:f.addedAt, data: await blobToDataURL(f.blob) });
+    }
+    out.pieces.push({ ...p, files });
+  }
+  const blob = new Blob([JSON.stringify(out)], { type:"application/json" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = "yoguitarra-biblioteca-" + new Date().toISOString().slice(0, 10) + ".json";
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 4000);
+  YG.toast("Respaldo descargado · " + humanSize(blob.size));
+}
+
+async function importBackup(file){
+  try{
+    const data = JSON.parse(await file.text());
+    /* se aceptan también los respaldos del Afinador Pro anterior */
+    if (!["yoguitarra-lib", "afinador-pro-lib"].includes(data.app) || !Array.isArray(data.pieces))
+      throw new Error("formato");
+    let n = 0;
+    for (const p of data.pieces){
+      const files = p.files || [];
+      delete p.files;
+      await putPiece(p);
+      for (const f of files){
+        await putFile({
+          id:f.id || uid(), pieceId:p.id, name:f.name, type:f.type, size:f.size,
+          kind:f.kind || kindOf(f.name, f.type),
+          blob:dataURLToBlob(f.data), addedAt:f.addedAt || Date.now()
+        });
+      }
+      n++;
+    }
+    await refresh();
+    YG.toast(n + (n === 1 ? " pieza restaurada" : " piezas restauradas"));
+  }catch(e){
+    YG.toast("Ese archivo no es un respaldo de esta biblioteca");
+  }
+}
+
+/* ═══════════════════════════════════════════════════════════
+   8 · ALMACENAMIENTO
+   ═══════════════════════════════════════════════════════════ */
+
+async function updateStorage(){
+  if (!navigator.storage || !navigator.storage.estimate) return;
+  try{
+    const { usage = 0, quota = 0 } = await navigator.storage.estimate();
+    const pct = quota ? (usage / quota) * 100 : 0;
+    el("storeBar").style.width = Math.min(100, Math.max(1.5, pct)).toFixed(1) + "%";
+    let label = "Almacenamiento " + humanSize(usage);
+    if (quota) label += " de " + humanSize(quota);
+    if (navigator.storage.persisted)
+      label += (await navigator.storage.persisted()) ? " · protegido" : " · sin proteger";
+    el("storeLabel").textContent = label;
+  }catch(e){}
+}
+
+/* ═══════════════════════════════════════════════════════════
+   9 · INTERACCIÓN
+   ═══════════════════════════════════════════════════════════ */
+
+el("addBtn").onclick = el("dropBtn").onclick = () => el("filePicker").click();
+el("addFileBtn").onclick = () => el("filePicker").click();
+el("filePicker").onchange = e => {
+  if (ui.current) addFileToCurrent(e.target.files);
+  else ingest(e.target.files);
+  e.target.value = "";
+};
+
+const dz = el("dropZone");
+["dragenter", "dragover"].forEach(ev => document.addEventListener(ev, e => {
+  e.preventDefault();
+  if (!ui.current) dz.classList.add("over");
+}));
+["dragleave", "drop"].forEach(ev => document.addEventListener(ev, e => {
+  e.preventDefault();
+  dz.classList.remove("over");
+}));
+document.addEventListener("drop", e => {
+  if (e.dataTransfer && e.dataTransfer.files.length){
+    if (ui.current) addFileToCurrent(e.dataTransfer.files);
+    else ingest(e.dataTransfer.files);
+  }
+});
+
+el("q").oninput = e => { ui.query = e.target.value; renderList(); };
+
+el("closeBtn").onclick = closeSheet;
+el("sheet").addEventListener("click", e => { if (e.target === el("sheet")) closeSheet(); });
+document.addEventListener("keydown", e => {
+  if (e.key === "Escape" && ui.current) closeSheet();
+});
+
+el("favBtn").onclick = async () => {
+  if (!ui.current) return;
+  ui.current.fav = !ui.current.fav;
+  await putPiece(ui.current);
+  paintFav();
+};
+
+["fTitle","fArtist","fCapo","fA4","fTempo","fTempoNow","fTags","fNotes"]
+  .forEach(id => el(id).addEventListener("change", saveForm));
+["fCapo","fA4","fTempo","fTempoNow"].forEach(id => el(id).addEventListener("input", updateLinks));
+
+el("sessionBtn").onclick = async () => {
+  if (!ui.current) return;
+  ui.current.sessions = (ui.current.sessions || 0) + 1;
+  await putPiece(ui.current);
+  renderStats();
+  YG.practice.add(15);
+  YG.toast("Sesión registrada · " + ui.current.sessions + " en total");
+};
+
+el("dlBtn").onclick = () => {
+  const f = ui.curFiles[ui.curFileIdx];
+  if (!f) return YG.toast("No hay archivo que descargar");
+  const url = URL.createObjectURL(f.blob);
+  const a = document.createElement("a");
+  a.href = url; a.download = f.name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 4000);
+};
+
+el("delBtn").onclick = async () => {
+  if (!ui.current) return;
+  const name = ui.current.title || "esta pieza";
+  if (!confirm("Se eliminará «" + name + "» y sus archivos de este dispositivo. No se puede deshacer.")) return;
+  await removePiece(ui.current.id);
+  closeSheet();
+  YG.toast("Pieza eliminada");
+};
+
+el("exportBtn").onclick = exportBackup;
+el("importBtn").onclick = () => el("backupPicker").click();
+el("backupPicker").onchange = e => {
+  if (e.target.files[0]) importBackup(e.target.files[0]);
+  e.target.value = "";
+};
+el("privacyX").onclick = () => { el("privacyStrip").hidden = true; };
+
+/* ═══════════════════════════════════════════════════════════
+   10 · ARRANQUE
+   ═══════════════════════════════════════════════════════════ */
+
+(async function boot(){
+  try{
+    db = await openDB();
+    await refresh();
+  }catch(e){
+    el("dropZone").innerHTML =
+      '<h3>El navegador no permite guardar aquí</h3>' +
+      '<p>La biblioteca necesita almacenamiento local y este navegador lo tiene bloqueado — ' +
+      'suele pasar en modo incógnito o con las cookies de terceros restringidas al máximo. ' +
+      'Abre la app en una ventana normal e inténtalo otra vez.</p>';
+  }
+})();
+</script>
+</body>
+</html>

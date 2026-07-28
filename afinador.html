@@ -1,0 +1,1334 @@
+<!DOCTYPE html>
+<html lang="es" data-theme="dark" data-level="aprendiz">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0C0C0B">
+<meta name="description" content="Afinador estroboscópico para guitarra, bajo, ukelele y cuerdas. Lee el sostenido y no el ataque. Funciona sin conexión.">
+<title>Afinador — Yo Guitarra</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Yo Guitarra">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/css/app.css">
+<script>
+(function(){
+  var t, l;
+  try{
+    t = JSON.parse(localStorage.getItem("yg.theme") || "null");
+    l = JSON.parse(localStorage.getItem("yg.level") || "null");
+  }catch(e){}
+  if (t !== "dark" && t !== "light")
+    t = matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark";
+  document.documentElement.dataset.theme = t;
+  document.documentElement.dataset.level = l === "taller" ? "taller" : "aprendiz";
+})();
+</script>
+<style>
+/* --now es el color de estado del momento: lo escribe el bucle
+   de dibujo y de él cuelgan la nota, la aguja y las bandas. */
+:root{--now:var(--text-3)}
+
+.deck{overflow:hidden}
+
+.strobe-wrap{position:relative;background:var(--surface-2)}
+.strobe{display:block;width:100%;height:32px}
+.strobe-tag{
+  position:absolute;top:50%;transform:translateY(-50%);z-index:2;pointer-events:none;
+  font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:var(--text-3);
+  background:var(--surface-2);padding:0 var(--sp-2);
+}
+.strobe-tag.l{left:0}.strobe-tag.r{right:0}
+
+.readout{
+  padding:var(--sp-5) var(--sp-4) var(--sp-4);
+  display:flex;flex-direction:column;align-items:center;gap:var(--sp-2);
+  border-top:1px solid var(--line);border-bottom:1px solid var(--line);
+  background:var(--surface);
+}
+.nota{
+  display:flex;align-items:baseline;color:var(--now);
+  font-variation-settings:"wdth" 116,"wght" 800;
+  font-size:clamp(60px,18vw,96px);line-height:.86;letter-spacing:-.025em;
+  transition:color var(--dur-2) var(--ease-out),opacity var(--dur-2) var(--ease-out);
+}
+:root[data-theme="dark"] .nota{text-shadow:0 0 44px color-mix(in srgb,var(--now) 26%, transparent)}
+.nota.solf{font-size:clamp(42px,12.5vw,70px);font-variation-settings:"wdth" 100,"wght" 800}
+.nota .oct{
+  font-size:.3em;font-variation-settings:"wdth" 100,"wght" 600;
+  margin-left:.1em;color:var(--text-3);align-self:flex-end;padding-bottom:.35em;
+}
+.nota.idle{color:var(--text-3);text-shadow:none}
+.nota.settling{opacity:.42}
+
+/* La orden: nunca solo color — icono, palabra y posición. */
+.orden{
+  display:inline-flex;align-items:center;gap:var(--sp-2);
+  min-height:34px;padding:0 var(--sp-4);border-radius:var(--r-full);
+  border:1px solid color-mix(in srgb,var(--now) 34%, var(--line));
+  background:color-mix(in srgb,var(--now) 11%, transparent);
+  color:var(--now);font-size:var(--t-sm);font-variation-settings:"wght" 700;
+  letter-spacing:.06em;text-transform:uppercase;
+  transition:color var(--dur-2),border-color var(--dur-2),background var(--dur-2);
+}
+.orden svg{transition:transform var(--dur-2) var(--ease-out)}
+
+.cifras{
+  display:flex;align-items:center;gap:var(--sp-4);
+  font-size:var(--t-sm);color:var(--text-2);
+}
+.cifras .cents{color:var(--now);font-variation-settings:"wght" 600;min-width:80px;text-align:center}
+.cifras .sep{width:1px;height:14px;background:var(--line-2)}
+.cifras .val{color:var(--text)}
+
+.escala{position:relative;height:52px;background:var(--surface-2)}
+.escala canvas{display:block;width:100%;height:100%}
+
+/* fila de cuerdas */
+.cuerdas{
+  display:flex;background:var(--surface);border-top:1px solid var(--line);
+  overflow-x:auto;scrollbar-width:none;
+}
+.cuerdas::-webkit-scrollbar{display:none}
+.cuerdas.lefty{flex-direction:row-reverse}
+.cuerda{
+  flex:1 0 auto;min-width:52px;min-height:76px;position:relative;
+  display:flex;flex-direction:column;align-items:center;justify-content:flex-end;
+  padding:var(--sp-4) 0 var(--sp-3);
+  background:none;border:0;border-right:1px solid var(--line);
+  color:var(--text-3);cursor:pointer;font-family:inherit;touch-action:manipulation;
+  transition:background var(--dur-2),color var(--dur-2);
+}
+.cuerdas.lefty .cuerda{border-right:0;border-left:1px solid var(--line)}
+.cuerda:last-child{border-right:0}
+.cuerda .wire{width:100%;height:30px;position:relative;overflow:hidden}
+.cuerda .wire i{
+  position:absolute;left:50%;top:0;bottom:0;transform:translateX(-50%);
+  background:linear-gradient(180deg,var(--line-2),var(--text-3),var(--line-2));
+  border-radius:2px;transition:background var(--dur-2),box-shadow var(--dur-2);
+}
+.cuerda .lbl{margin-top:var(--sp-2);font-size:var(--t-sm);font-variation-settings:"wght" 700}
+.cuerda .lbl small{opacity:.5;font-size:.8em}
+.cuerda .off{font-size:10px;color:var(--text-3);margin-top:2px;height:12px}
+.cuerda .dot{
+  position:absolute;top:7px;left:50%;transform:translateX(-50%);
+  width:15px;height:15px;border-radius:50%;display:grid;place-items:center;
+  color:transparent;transition:color var(--dur-2),background var(--dur-2);
+}
+.cuerda.done .dot{background:var(--brand);color:var(--brand-ink)}
+.cuerda.active{color:var(--text)}
+.cuerda.active .wire i{
+  background:linear-gradient(180deg,var(--now),color-mix(in srgb,var(--now) 55%, #fff),var(--now));
+  box-shadow:0 0 14px color-mix(in srgb,var(--now) calc(var(--glow) * 90%), transparent);
+}
+.cuerda.picked{background:var(--surface-2)}
+.cuerda:focus-visible{outline-offset:-3px}
+
+.pasada{
+  display:flex;align-items:center;gap:var(--sp-3);flex-wrap:wrap;
+  padding:var(--sp-3) var(--sp-4);border-top:1px solid var(--line);
+  background:var(--surface);font-size:var(--t-xs);color:var(--text-3);
+  letter-spacing:.1em;text-transform:uppercase;
+}
+.pasada b{color:var(--text);font-variation-settings:"wght" 600}
+.pasada .grow{flex:1}
+.pasada .ok{color:var(--brand)}
+
+/* guía para quien empieza */
+.guia{
+  display:flex;align-items:center;gap:var(--sp-3);
+  padding:var(--sp-3) var(--sp-4);border-top:1px solid var(--line);
+  background:var(--brand-soft);
+}
+.guia .n{
+  width:30px;height:30px;flex:0 0 auto;border-radius:50%;
+  display:grid;place-items:center;background:var(--brand);color:var(--brand-ink);
+  font-family:var(--f-mono);font-size:13px;font-weight:600;
+}
+.guia p{font-size:var(--t-sm);line-height:1.45;margin:0;color:var(--text)}
+.guia p small{display:block;color:var(--text-2);font-size:var(--t-xs);margin-top:1px}
+
+.medidor{display:flex;align-items:center;gap:var(--sp-3);padding:0 var(--sp-1);font-size:var(--t-xs);color:var(--text-3)}
+.medidor .bar{flex:1;height:4px;background:var(--surface-3);border-radius:2px;overflow:hidden;min-width:60px}
+.medidor .bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--text-3),var(--brand) 76%,var(--flat));transition:width 90ms linear}
+
+.leyenda{display:flex;flex-wrap:wrap;gap:var(--sp-1) var(--sp-4);padding:0 var(--sp-1);font-size:var(--t-xs);color:var(--text-3)}
+.leyenda span{display:flex;align-items:center;gap:6px}
+.leyenda i{width:9px;height:3px;border-radius:2px;display:block}
+
+.offsets{display:flex;flex-wrap:wrap;gap:var(--sp-2)}
+.offcell{
+  display:flex;flex-direction:column;align-items:center;gap:var(--sp-2);
+  border:1px solid var(--line);border-radius:var(--r-md);padding:var(--sp-2);
+  min-width:62px;flex:1 0 auto;background:var(--surface-2);
+}
+.offcell .n{font-size:var(--t-sm);font-variation-settings:"wght" 700}
+.offcell .ctl{display:flex;align-items:center;gap:2px}
+.offcell button{
+  width:30px;height:30px;border:0;border-radius:var(--r-sm);
+  background:var(--surface);color:var(--text-2);cursor:pointer;
+  font-family:inherit;font-size:15px;line-height:1;
+}
+.offcell .v{min-width:34px;text-align:center;font-size:var(--t-xs);color:var(--brand)}
+
+.diag{
+  font-family:var(--f-mono);font-size:var(--t-xs);line-height:1.7;color:var(--text-3);
+  margin-top:var(--sp-2);padding-top:var(--sp-2);border-top:1px solid var(--line);
+}
+.diag b{color:var(--text-2);font-weight:400}
+
+@media (max-width:400px){
+  .cifras{gap:var(--sp-3);font-size:var(--t-xs)}
+  .cuerda{min-width:46px}
+}
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Saltar al contenido</a>
+
+<div class="shell">
+  <header class="topbar" data-topbar>
+    <a class="wordmark" href="index.html" aria-label="Yo Guitarra, inicio">
+      <span class="yo">Yo</span><span>Guitarra</span>
+    </a>
+    <span class="mono pro-only" style="font-size:var(--t-xs);color:var(--text-3);white-space:nowrap">
+      A4 <b id="refOut" style="color:var(--text)">440.0</b> Hz
+    </span>
+  </header>
+
+  <main id="main" tabindex="-1" style="display:flex;flex-direction:column;gap:var(--sp-4)">
+
+    <section class="card flush deck" aria-label="Lectura del afinador">
+      <div class="strobe-wrap">
+        <span class="strobe-tag l mono">Grueso</span>
+        <span class="strobe-tag r mono">±100 ¢</span>
+        <canvas class="strobe" id="strobeCoarse" aria-hidden="true"></canvas>
+      </div>
+
+      <div class="readout">
+        <div class="nota idle" id="notaOut">–<span class="oct" id="octOut"></span></div>
+        <div class="orden" id="ordenOut"><span id="ordenIco"></span><span id="ordenTxt">Sin señal</span></div>
+        <div class="cifras mono">
+          <span><span class="val" id="hzOut">—</span> Hz</span>
+          <span class="sep pro-only"></span>
+          <span class="cents" id="centsOut">—</span>
+          <span class="sep pro-only"></span>
+          <span class="pro-only">obj <span class="val" id="targetOut">—</span></span>
+        </div>
+      </div>
+
+      <div class="escala"><canvas id="escalaCv" aria-hidden="true"></canvas></div>
+
+      <div class="cuerdas" id="cuerdasRow" role="group" aria-label="Cuerdas: tócalas para oír la nota de referencia"></div>
+
+      <div class="guia new-only" id="guiaBox">
+        <span class="n" id="guiaN">1</span>
+        <p id="guiaTxt">Pulsa <b>Escuchar</b> y toca la cuerda más gruesa.</p>
+      </div>
+
+      <div class="pasada mono pro-only">
+        <span>Pasada <b id="pasadaOut">1</b></span>
+        <span class="grow"></span>
+        <span id="pasadaHint">Afina de la más grave a la más aguda</span>
+      </div>
+
+      <div class="strobe-wrap pro-only">
+        <span class="strobe-tag l mono">Fino</span>
+        <span class="strobe-tag r mono">×5</span>
+        <canvas class="strobe" id="strobeFine" aria-hidden="true"></canvas>
+      </div>
+    </section>
+
+    <div class="note err" id="msgBox" hidden></div>
+
+    <div class="row">
+      <button class="btn primary" id="micBtn" data-on="false" style="flex:2 1 190px">
+        <span class="led"></span><span id="micLabel">Escuchar</span>
+      </button>
+      <button class="btn" id="toneBtn" style="flex:1 1 130px">Dar el tono</button>
+    </div>
+
+    <div class="row">
+      <div class="field">
+        <label for="instSel">Instrumento</label>
+        <select id="instSel"></select>
+        <span class="chev" data-ico="abajo"></span>
+      </div>
+      <div class="field">
+        <label for="tuningSel">Afinación</label>
+        <select id="tuningSel"></select>
+        <span class="chev" data-ico="abajo"></span>
+      </div>
+    </div>
+
+    <div class="row pro-only">
+      <div class="seg" role="group" aria-label="Modo de detección">
+        <button id="mAuto" type="button" aria-pressed="true">Automático</button>
+        <button id="mManual" type="button" aria-pressed="false">Cuerda fija</button>
+        <button id="mChrom" type="button" aria-pressed="false">Cromático</button>
+      </div>
+    </div>
+
+    <div class="row">
+      <div class="seg" role="group" aria-label="Nombres de nota" style="flex:1 1 160px">
+        <button id="nLetters" type="button" aria-pressed="true">A B C</button>
+        <button id="nSolfa" type="button" aria-pressed="false">Do Re Mi</button>
+      </div>
+      <div class="stepper">
+        <button id="capoDown" type="button" aria-label="Bajar la cejilla un traste">−</button>
+        <div class="val"><b id="capoOut">Sin cejilla</b><em>Cejilla</em></div>
+        <button id="capoUp" type="button" aria-label="Subir la cejilla un traste">+</button>
+      </div>
+    </div>
+
+    <details class="drawer pro-only" id="tallerDrawer">
+      <summary>Ajustes de taller <span class="caret" data-ico="abajo"></span></summary>
+      <div class="drawer-body">
+
+        <div class="section-title" style="margin-top:0">Referencia y entrada</div>
+        <div class="row">
+          <div class="stepper">
+            <button id="a4Down" type="button" aria-label="Bajar la referencia">−</button>
+            <div class="val"><b id="a4Out">440.0</b><em>A4 · Hz</em></div>
+            <button id="a4Up" type="button" aria-label="Subir la referencia">+</button>
+          </div>
+          <div class="field">
+            <label for="devSel">Micrófono</label>
+            <select id="devSel"><option>Predeterminado</option></select>
+            <span class="chev" data-ico="abajo"></span>
+          </div>
+        </div>
+        <p class="hint">El micrófono del teléfono es el eslabón débil. Para eléctrica o con
+          ruido alrededor, enchufa una interfaz USB o un micro de contacto y elígelo aquí.</p>
+
+        <div class="section-title">Afinación endulzada</div>
+        <p class="hint">Clavar las seis cuerdas en 0,0 ¢ es exacto y musicalmente áspero: las
+          terceras de los acordes abiertos salen agrias. Baja unos cents la 3ª y sobre todo la
+          2ª y los acordes se asientan. Son puntos de partida — ajústalos al oído.</p>
+        <div class="field" style="flex:1 1 100%">
+          <label for="sweetSel">Esquema</label>
+          <select id="sweetSel"></select>
+          <span class="chev" data-ico="abajo"></span>
+        </div>
+        <div class="offsets" id="offsetsBox"></div>
+
+        <div class="section-title">Instrumento y sensibilidad</div>
+        <div class="row" style="gap:var(--sp-2)">
+          <button class="toggle" id="leftyTgl" type="button" aria-pressed="false"><i></i>Zurdo</button>
+          <button class="toggle" id="harmTgl" type="button" aria-pressed="false"><i></i>Armónicos</button>
+          <button class="toggle" id="gateLow" type="button" aria-pressed="false"><i></i>Sitio ruidoso</button>
+          <button class="toggle" id="fastTgl" type="button" aria-pressed="false"><i></i>Respuesta rápida</button>
+        </div>
+        <p class="hint"><b>Armónicos:</b> el del traste 12 es casi una senoide pura y el detector
+          lo lee mucho más limpio, sobre todo en las graves. <b>Sitio ruidoso</b> sube la compuerta:
+          ignora todo lo que no sea un ataque claro. <b>Respuesta rápida</b> acorta el suavizado.</p>
+
+        <div class="row">
+          <button class="btn ghost sm" id="resetBtn" type="button">Reiniciar pasadas</button>
+        </div>
+      </div>
+    </details>
+
+    <div class="medidor mono pro-only">
+      <span>Entrada</span>
+      <span class="bar"><i id="levelBar"></i></span>
+      <span id="clarityOut">—</span>
+    </div>
+
+    <div class="leyenda">
+      <span><i style="background:var(--flat)"></i>Bemol · tensa</span>
+      <span><i style="background:var(--ok)"></i>En tono ±3 ¢</span>
+      <span><i style="background:var(--sharp)"></i>Sostenido · afloja</span>
+    </div>
+
+    <div class="note info" id="tipBox">
+      <span data-ico="info"></span>
+      <div id="tipTxt"></div>
+      <button class="close" id="tipX" type="button" aria-label="Ocultar consejo">✕</button>
+    </div>
+  </main>
+</div>
+
+<script src="assets/js/data.js"></script>
+<script src="assets/js/app.js"></script>
+<script>
+"use strict";
+YG.boot("afinador");
+
+const el = id => document.getElementById(id);
+document.querySelectorAll("[data-ico]").forEach(n => {
+  n.innerHTML = YG.icon(n.dataset.ico, n.dataset.size ? +n.dataset.size : 16);
+});
+
+/* ═══════════════════════════════════════════════════════════
+   1 · ESTADO
+   ═══════════════════════════════════════════════════════════ */
+
+const state = {
+  a4:440, capo:0,
+  inst:INSTRUMENTS[0], tuning:INSTRUMENTS[0].tunings[0],
+  offsets:[], sweetId:"equal",
+  mode:"auto", notation:"letters", manualIndex:0,
+  lefty:false, harmonic:false, noisy:false, fast:false,
+  running:false,
+  freq:0, cents:0, midi:null, clarity:0, level:0,
+  hasSignal:false, settled:false,
+  activeIndex:null, tuned:[], inTuneSince:0, smoothCents:0,
+  pass:1, dirty:false
+};
+
+const dom = {
+  nota:el("notaOut"), oct:el("octOut"), hz:el("hzOut"), cents:el("centsOut"),
+  target:el("targetOut"), ordenTxt:el("ordenTxt"), ordenIco:el("ordenIco"),
+  cuerdas:el("cuerdasRow"), level:el("levelBar"), clarity:el("clarityOut"),
+  msg:el("msgBox"), a4:el("a4Out"), capo:el("capoOut"), ref:el("refOut"),
+  micBtn:el("micBtn"), micLabel:el("micLabel"), toneBtn:el("toneBtn"),
+  pass:el("pasadaOut"), passHint:el("pasadaHint"), offsets:el("offsetsBox"),
+  guiaN:el("guiaN"), guiaTxt:el("guiaTxt")
+};
+
+/* ═══════════════════════════════════════════════════════════
+   2 · MÚSICA
+   La nota objetivo de una cuerda es su nota base más la cejilla,
+   más una octava si leemos armónicos, más el endulzado en cents.
+   ═══════════════════════════════════════════════════════════ */
+
+const nombre = m => noteName(m, state.notation);
+
+function targetMidi(i){
+  let m = state.tuning.midi[i] + state.capo;
+  if (state.harmonic) m += 12;
+  return m;
+}
+function targetFreq(i){
+  return applyCents(midiToFreq(targetMidi(i), state.a4), state.offsets[i] || 0);
+}
+
+/* ═══════════════════════════════════════════════════════════
+   3 · DETECTOR YIN
+   Diferencia → media acumulada normalizada → umbral absoluto →
+   interpolación parabólica para precisión por debajo de la muestra.
+   ═══════════════════════════════════════════════════════════ */
+
+class YinDetector {
+  constructor(){ this.diff = null; this.cmnd = null; this.cap = 0; }
+  ensure(tauMax){
+    if (this.cap < tauMax + 2){
+      this.cap = tauMax + 2;
+      this.diff = new Float32Array(this.cap);
+      this.cmnd = new Float32Array(this.cap);
+    }
+  }
+  detect(buf, sr, minFreq, maxFreq, threshold){
+    const th = threshold == null ? 0.13 : threshold;
+    const tauMin = Math.max(2, Math.floor(sr / maxFreq));
+    const tauMax = Math.min(buf.length - 2, Math.ceil(sr / minFreq));
+    if (tauMax <= tauMin + 2) return { freq:-1, clarity:0 };
+    const W = buf.length - tauMax;
+    if (W < 64) return { freq:-1, clarity:0 };
+
+    this.ensure(tauMax);
+    const d = this.diff, cm = this.cmnd;
+
+    for (let tau = tauMin; tau <= tauMax; tau++){
+      let sum = 0;
+      for (let j = 0; j < W; j++){ const x = buf[j] - buf[j + tau]; sum += x * x; }
+      d[tau] = sum;
+    }
+    let run = 0;
+    for (let tau = tauMin; tau <= tauMax; tau++){
+      run += d[tau];
+      cm[tau] = run > 0 ? d[tau] * (tau - tauMin + 1) / run : 1;
+    }
+    let est = -1;
+    for (let tau = tauMin + 1; tau < tauMax; tau++){
+      if (cm[tau] < th){
+        while (tau + 1 <= tauMax && cm[tau + 1] < cm[tau]) tau++;
+        est = tau; break;
+      }
+    }
+    if (est === -1){
+      let best = -1, bv = Infinity;
+      for (let tau = tauMin + 1; tau < tauMax; tau++)
+        if (cm[tau] < bv){ bv = cm[tau]; best = tau; }
+      if (best === -1 || bv > 0.55) return { freq:-1, clarity:0 };
+      est = best;
+    }
+    let better = est;
+    if (est > tauMin && est < tauMax){
+      const s0 = cm[est - 1], s1 = cm[est], s2 = cm[est + 1];
+      const den = 2 * (2 * s1 - s2 - s0);
+      if (Math.abs(den) > 1e-9) better = est + (s2 - s0) / den;
+    }
+    if (!isFinite(better) || better <= 0) return { freq:-1, clarity:0 };
+    return { freq: sr / better, clarity: Math.max(0, Math.min(1, 1 - cm[est])) };
+  }
+}
+
+/* ═══════════════════════════════════════════════════════════
+   4 · AUDIO
+   ═══════════════════════════════════════════════════════════ */
+
+const audio = {
+  ctx:null, stream:null, source:null, hp:null, lp:null,
+  analyser:null, buf:null, detector:new YinDetector(),
+  lastAnalysis:0, deviceId:null
+};
+
+const env = {
+  get inIframe(){ try{ return window.self !== window.top; }catch(e){ return true; } },
+  get secure(){ return window.isSecureContext === true; },
+  get hasApi(){ return !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia); },
+  get proto(){ return location.protocol; },
+  get mobile(){ return /Android|iPhone|iPad|iPod/i.test(navigator.userAgent); }
+};
+
+function rangeFor(){
+  const n = state.tuning.midi.length;
+  let lo = Infinity, hi = -Infinity;
+  for (let i = 0; i < n; i++){
+    const m = targetMidi(i);
+    if (m < lo) lo = m;
+    if (m > hi) hi = m;
+  }
+  if (state.mode === "chromatic")
+    return { min: Math.min(58, midiToFreq(lo, state.a4) * 0.85), max: 1500 };
+  return { min: midiToFreq(lo, state.a4) * 0.82, max: midiToFreq(hi, state.a4) * 2.4 };
+}
+
+/* Una ventana corta no resuelve un Si grave de bajo; una larga
+   hace lento al afinador. Se elige según el registro real. */
+const fftSizeFor = f => f >= 62 ? 2048 : (f >= 31 ? 4096 : 8192);
+
+function configureChain(){
+  if (!audio.analyser) return;
+  const r = rangeFor();
+  const size = fftSizeFor(r.min);
+  if (audio.analyser.fftSize !== size){
+    audio.analyser.fftSize = size;
+    audio.buf = new Float32Array(size);
+  }
+  audio.hp.frequency.value = Math.max(20, r.min * 0.72);
+  audio.lp.frequency.value = Math.min(7000, r.max * 2.2);
+}
+
+async function startMic(){
+  try{
+    if (env.inIframe && !env.hasApi) throw new Error("iframe");
+    if (!env.secure) throw new Error("insecure");
+    if (!env.hasApi) throw new Error(env.inIframe ? "iframe" : "insecure");
+
+    /* Los tres procesados están pensados para voz y destrozan la
+       señal de una cuerda pulsada. Van desactivados a propósito. */
+    const con = {
+      echoCancellation:false,
+      noiseSuppression:false,
+      autoGainControl:false,
+      channelCount:1
+    };
+    if (audio.deviceId) con.deviceId = { exact: audio.deviceId };
+
+    audio.stream = await navigator.mediaDevices.getUserMedia({ audio: con });
+
+    audio.ctx = YG.audio.context;
+    await audio.ctx.resume();
+
+    audio.source = audio.ctx.createMediaStreamSource(audio.stream);
+    audio.hp = audio.ctx.createBiquadFilter(); audio.hp.type = "highpass"; audio.hp.Q.value = .7;
+    audio.lp = audio.ctx.createBiquadFilter(); audio.lp.type = "lowpass";  audio.lp.Q.value = .7;
+    audio.analyser = audio.ctx.createAnalyser();
+    audio.analyser.fftSize = 2048;
+    audio.buf = new Float32Array(2048);
+
+    audio.source.connect(audio.hp);
+    audio.hp.connect(audio.lp);
+    audio.lp.connect(audio.analyser);
+    configureChain();
+    listDevices();
+
+    state.running = true;
+    dom.micBtn.dataset.on = "true";
+    dom.micLabel.textContent = "Escuchando";
+    hideMsg();
+    keepAwake();
+  } catch(err){
+    state.running = false;
+    dom.micBtn.dataset.on = "false";
+    dom.micLabel.textContent = "Escuchar";
+    reportMicError(err);
+  }
+}
+
+function stopMic(){
+  state.running = false;
+  releaseAwake();
+  if (audio.stream){ audio.stream.getTracks().forEach(t => t.stop()); audio.stream = null; }
+  if (audio.source){ try{ audio.source.disconnect(); }catch(e){} audio.source = null; }
+  dom.micBtn.dataset.on = "false";
+  dom.micLabel.textContent = "Escuchar";
+  state.hasSignal = false;
+  state.level = 0;
+}
+
+async function listDevices(){
+  try{
+    const devs = await navigator.mediaDevices.enumerateDevices();
+    const ins = devs.filter(d => d.kind === "audioinput");
+    if (!ins.length) return;
+    const sel = el("devSel");
+    sel.innerHTML = "";
+    ins.forEach((d, i) => {
+      const o = document.createElement("option");
+      o.value = d.deviceId;
+      o.textContent = d.label || ("Entrada " + (i + 1));
+      sel.appendChild(o);
+    });
+    if (audio.deviceId) sel.value = audio.deviceId;
+  }catch(e){ /* aún sin permiso: se rellena tras aceptar */ }
+}
+
+/* ── Mensajes de error: cada fallo tiene una salida concreta ── */
+
+function diagBlock(){
+  return '<div class="diag">origen <b>' + env.proto + '</b> · seguro <b>' +
+    (env.secure ? "sí" : "no") + '</b> · iframe <b>' + (env.inIframe ? "sí" : "no") +
+    '</b> · api <b>' + (env.hasApi ? "sí" : "no") + '</b></div>';
+}
+
+function reportMicError(err){
+  const n = err && err.name ? err.name : String((err && err.message) || err);
+  let h;
+  if (n === "iframe"){
+    h = "<b>Esta vista está dentro de un marco sin permiso de micrófono.</b> Ábrela como página propia y funcionará." +
+        '<div style="margin-top:12px"><button class="btn sm" id="openTab" type="button">Abrir en pestaña nueva</button></div>';
+  } else if (n === "insecure"){
+    h = "<b>El navegador solo entrega el micrófono en páginas seguras.</b> Esta está en <code>" +
+        env.proto + "</code> y hace falta una dirección <code>https://</code>." +
+        (env.mobile
+          ? "<ol><li>Publica el proyecto (Vercel, Netlify, GitHub Pages).</li><li>Abre el enlace <code>https://</code> en el móvil.</li><li>Pulsa Escuchar y acepta el permiso.</li></ol>"
+          : "<ol><li>Abre una terminal en la carpeta del proyecto.</li><li><code>python3 -m http.server 8000</code></li><li>Entra a <code>http://localhost:8000</code></li></ol>");
+  } else if (n === "NotAllowedError" || n === "SecurityError"){
+    h = "<b>El micrófono está bloqueado para este sitio.</b> Toca el candado de la barra de direcciones ▸ Permisos ▸ Micrófono ▸ Permitir, y recarga. En Android revisa también Ajustes ▸ Apps ▸ Chrome ▸ Permisos.";
+  } else if (n === "NotFoundError" || n === "OverconstrainedError"){
+    h = "<b>No hay micrófono disponible.</b> Si tienes audífonos conectados, prueba a desconectarlos: a veces el sistema enruta la entrada a un aparato que ya no está.";
+  } else if (n === "NotReadableError"){
+    h = "<b>Otra aplicación tiene tomado el micrófono.</b> Cierra la llamada o la grabadora y vuelve a pulsar Escuchar.";
+  } else {
+    h = "<b>No se pudo abrir el micrófono</b> (" + YG.esc(n) + "). Recarga la página e inténtalo otra vez.";
+  }
+  showMsg(h + diagBlock());
+  const ot = el("openTab");
+  if (ot) ot.onclick = () => window.open(location.href, "_blank", "noopener");
+}
+
+function showMsg(html){
+  dom.msg.innerHTML = '<span></span><div>' + html + '</div>';
+  dom.msg.querySelector("span").innerHTML = YG.icon("alerta", 16);
+  dom.msg.hidden = false;
+}
+function hideMsg(){ dom.msg.hidden = true; }
+
+/* La pantalla no debe apagarse mientras se afina: las manos
+   están en el mástil, no en el teléfono. */
+let wakeLock = null;
+async function keepAwake(){
+  try{
+    if ("wakeLock" in navigator && !wakeLock){
+      wakeLock = await navigator.wakeLock.request("screen");
+      wakeLock.addEventListener("release", () => { wakeLock = null; });
+    }
+  }catch(e){}
+}
+function releaseAwake(){ if (wakeLock){ try{ wakeLock.release(); }catch(e){} wakeLock = null; } }
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible" && state.running) keepAwake();
+});
+
+/* ═══════════════════════════════════════════════════════════
+   5 · ATAQUE Y ESTABILIDAD
+   Al golpear, la cuerda sube varios cents durante los primeros
+   milisegundos y luego cae. Leer ahí es leer la púa, no la
+   afinación: el transitorio se descarta a propósito.
+   ═══════════════════════════════════════════════════════════ */
+
+const stab = { hist:[], centsHist:[], attackUntil:0, prevLevel:0 };
+
+function pushFreq(f){
+  const n = state.fast ? 4 : 7;
+  stab.hist.push(f);
+  if (stab.hist.length > n) stab.hist.shift();
+}
+function medianFreq(){
+  if (!stab.hist.length) return 0;
+  const s = [...stab.hist].sort((a, b) => a - b);
+  const m = s.length >> 1;
+  return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
+}
+function pushCents(c){
+  stab.centsHist.push(c);
+  if (stab.centsHist.length > 8) stab.centsHist.shift();
+}
+function isSettled(){
+  const h = stab.centsHist;
+  if (h.length < (state.fast ? 4 : 6)) return false;
+  return (Math.max(...h) - Math.min(...h)) < 2.5;
+}
+function resetReading(){ stab.hist.length = 0; stab.centsHist.length = 0; }
+
+/* ═══════════════════════════════════════════════════════════
+   6 · ANÁLISIS
+   ═══════════════════════════════════════════════════════════ */
+
+function analyse(now){
+  if (!state.running || !audio.analyser) return;
+  if (now - audio.lastAnalysis < 33) return;
+  audio.lastAnalysis = now;
+
+  audio.analyser.getFloatTimeDomainData(audio.buf);
+
+  let sum = 0;
+  for (let i = 0; i < audio.buf.length; i++) sum += audio.buf[i] * audio.buf[i];
+  const rms = Math.sqrt(sum / audio.buf.length);
+  state.level = state.level * .6 + rms * .4;
+
+  /* un salto brusco de nivel es una púa: se ignoran 190 ms */
+  if (rms > stab.prevLevel * 2.2 && rms > 0.012){
+    stab.attackUntil = now + 190;
+    resetReading();
+  }
+  stab.prevLevel = rms;
+
+  const GATE = state.noisy ? 0.020 : 0.006;
+  if (state.level < GATE){
+    state.hasSignal = false; state.settled = false; state.clarity = 0;
+    resetReading();
+    return;
+  }
+  if (now < stab.attackUntil){ state.settled = false; return; }
+
+  const r = rangeFor();
+  const res = audio.detector.detect(audio.buf, audio.ctx.sampleRate, r.min, r.max);
+  if (res.freq <= 0 || res.clarity < 0.82){
+    state.clarity = res.clarity;
+    if (!stab.hist.length) state.hasSignal = false;
+    return;
+  }
+
+  pushFreq(res.freq);
+  state.clarity = res.clarity;
+  state.hasSignal = true;
+  state.freq = medianFreq();
+
+  resolveTarget();
+  pushCents(state.cents);
+  state.settled = isSettled();
+  if (state.settled) markProgress();
+}
+
+function resolveTarget(){
+  const f = state.freq;
+  if (!f) return;
+
+  if (state.mode === "chromatic"){
+    const m = Math.round(freqToMidi(f, state.a4));
+    state.midi = m;
+    state.cents = centsBetween(f, midiToFreq(m, state.a4));
+    state.activeIndex = null;
+    return;
+  }
+  if (state.mode === "manual"){
+    const i = state.manualIndex;
+    state.midi = targetMidi(i);
+    state.cents = centsBetween(f, targetFreq(i));
+    state.activeIndex = i;
+    return;
+  }
+  let best = 0, bestAbs = Infinity, bc = 0;
+  for (let i = 0; i < state.tuning.midi.length; i++){
+    const c = centsBetween(f, targetFreq(i));
+    if (Math.abs(c) < bestAbs){ bestAbs = Math.abs(c); best = i; bc = c; }
+  }
+  state.midi = targetMidi(best);
+  state.cents = bc;
+  state.activeIndex = best;
+}
+
+function markProgress(){
+  const i = state.activeIndex;
+  if (i == null) return;
+  if (Math.abs(state.cents) > 5) state.dirty = true;
+  if (Math.abs(state.cents) <= 3){
+    if (!state.inTuneSince) state.inTuneSince = performance.now();
+    else if (performance.now() - state.inTuneSince > 600 && !state.tuned[i]){
+      state.tuned[i] = true;
+      YG.pluck(targetFreq(i), { gain:.22, seconds:.6 });
+      renderStrings();
+      checkPass();
+    }
+  } else {
+    state.inTuneSince = 0;
+  }
+}
+
+/* Tensar una cuerda curva el mástil y mueve a las demás — con
+   puente flotante es brutal. Una sola pasada nunca basta. */
+function checkPass(){
+  if (!state.tuned.every(Boolean)) return;
+  if (!state.dirty){
+    dom.passHint.innerHTML = '<span class="ok">Pasada limpia · el instrumento está estable</span>';
+    YG.toast("Listo. Una pasada entera sin correcciones.");
+    YG.announce("Instrumento afinado. Pasada completa sin correcciones.");
+    return;
+  }
+  state.pass++;
+  state.dirty = false;
+  state.tuned = state.tuned.map(() => false);
+  dom.pass.textContent = state.pass;
+  dom.passHint.textContent = "Repasa — la última cuerda movió a las otras";
+  YG.toast("Vuelta " + state.pass + ": repasa, las cuerdas se movieron entre sí");
+  renderStrings();
+}
+
+/* ═══════════════════════════════════════════════════════════
+   7 · LIENZOS
+   ═══════════════════════════════════════════════════════════ */
+
+const cvCoarse = el("strobeCoarse"), cvFine = el("strobeFine"), cvScale = el("escalaCv");
+const ctxCoarse = cvCoarse.getContext("2d"),
+      ctxFine   = cvFine.getContext("2d"),
+      ctxScale  = cvScale.getContext("2d");
+let phaseCoarse = 0, phaseFine = 0;
+
+let varCache = {};
+function getVar(n){
+  if (!varCache[n]) varCache[n] = getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+  return varCache[n];
+}
+document.addEventListener("yg:theme", () => { varCache = {}; });
+addEventListener("resize", () => { varCache = {}; });
+
+function statusColor(){
+  if (!state.hasSignal) return getVar("--text-3");
+  if (Math.abs(state.cents) <= 3) return getVar("--ok");
+  return state.cents < 0 ? getVar("--flat") : getVar("--sharp");
+}
+
+function fitCanvas(cv){
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const r = cv.getBoundingClientRect();
+  const w = Math.max(1, Math.round(r.width * dpr)), h = Math.max(1, Math.round(r.height * dpr));
+  if (cv.width !== w || cv.height !== h){ cv.width = w; cv.height = h; }
+  return dpr;
+}
+
+/* El estroboscopio: bandas que se desplazan a la derecha si la
+   nota está sostenida y a la izquierda si está bemol, a velocidad
+   proporcional al error. Cuando se congelan, está en tono. */
+function drawStrobe(cv, ctx, phase, bandW, color, alpha){
+  const dpr = fitCanvas(cv), w = cv.width, h = cv.height;
+  const bw = bandW * dpr, period = bw * 2, skew = h * .42;
+  const bg = getVar("--surface-2");
+  ctx.clearRect(0, 0, w, h);
+  ctx.fillStyle = bg; ctx.fillRect(0, 0, w, h);
+  ctx.globalAlpha = alpha; ctx.fillStyle = color;
+  let x = (((phase * dpr) % period) + period) % period - period - skew;
+  while (x < w + skew){
+    ctx.beginPath();
+    ctx.moveTo(x + skew, 0); ctx.lineTo(x + skew + bw, 0);
+    ctx.lineTo(x + bw, h);   ctx.lineTo(x, h);
+    ctx.closePath(); ctx.fill();
+    x += period;
+  }
+  ctx.globalAlpha = 1;
+  ctx.fillStyle = getVar("--line-2");
+  ctx.fillRect(w / 2 - dpr * .5, 0, dpr, h);
+}
+
+function drawScale(){
+  const dpr = fitCanvas(cvScale), w = cvScale.width, h = cvScale.height, ctx = ctxScale;
+  ctx.clearRect(0, 0, w, h);
+  const pad = 30 * dpr, usable = w - pad * 2, mid = w / 2, baseY = h * .66;
+  const tick = getVar("--text-3"), brand = getVar("--ok");
+
+  ctx.textAlign = "center";
+  ctx.font = (9.5 * dpr) + "px 'IBM Plex Mono', monospace";
+  [-50,-40,-30,-20,-10,-5,0,5,10,20,30,40,50].forEach(t => {
+    const x = mid + (t / 50) * (usable / 2), major = t % 10 === 0, zero = t === 0;
+    const len = zero ? h * .46 : (major ? h * .30 : h * .19);
+    ctx.globalAlpha = zero ? .6 : (major ? .34 : .18);
+    ctx.fillStyle = zero ? brand : tick;
+    ctx.fillRect(x - dpr * .5, baseY - len, dpr, len);
+    if (major && !zero){
+      ctx.globalAlpha = .38;
+      ctx.fillStyle = tick;
+      ctx.fillText(String(t), x, baseY + 13 * dpr);
+    }
+  });
+
+  /* la banda de tolerancia: dentro de ella el oído no distingue */
+  const zw = (3 / 50) * (usable / 2);
+  ctx.globalAlpha = .10; ctx.fillStyle = brand;
+  ctx.fillRect(mid - zw, baseY - h * .46, zw * 2, h * .46);
+  ctx.globalAlpha = .55;
+  ctx.fillText("0", mid, baseY + 13 * dpr);
+  ctx.globalAlpha = 1;
+
+  if (!state.hasSignal) return;
+  const c = Math.max(-50, Math.min(50, state.smoothCents));
+  const x = mid + (c / 50) * (usable / 2), col = statusColor(), top = baseY - h * .5;
+  ctx.save();
+  ctx.globalAlpha = state.settled ? 1 : .45;
+  ctx.shadowColor = col; ctx.shadowBlur = 14 * dpr; ctx.fillStyle = col;
+  ctx.fillRect(x - dpr * 1.5, top, dpr * 3, baseY - top);
+  ctx.beginPath();
+  ctx.moveTo(x, top - 2 * dpr);
+  ctx.lineTo(x + 5 * dpr, top - 9 * dpr);
+  ctx.lineTo(x - 5 * dpr, top - 9 * dpr);
+  ctx.closePath(); ctx.fill();
+  ctx.restore();
+}
+
+/* ═══════════════════════════════════════════════════════════
+   8 · PINTADO
+   ═══════════════════════════════════════════════════════════ */
+
+const ORDENES = {
+  idle:  { ico:"micro",  txt:"Toca una cuerda" },
+  read:  { ico:"reloj",  txt:"Leyendo · deja sonar" },
+  ok:    { ico:"check",  txt:"En tono" },
+  up:    { ico:"abajo",  txt:"Tensa · sube" },
+  down:  { ico:"abajo",  txt:"Afloja · baja" }
+};
+let lastOrden = "";
+function setOrden(key, extra){
+  const o = ORDENES[key];
+  const txt = o.txt + (extra || "");
+  if (lastOrden !== key + txt){
+    lastOrden = key + txt;
+    dom.ordenIco.innerHTML = YG.icon(o.ico, 16);
+    dom.ordenIco.firstChild.style.transform = key === "up" ? "rotate(180deg)" : "";
+    dom.ordenTxt.textContent = txt;
+  }
+}
+
+let lastPaint = 0;
+function paint(now){
+  if (now - lastPaint < 60) return;
+  lastPaint = now;
+
+  document.documentElement.style.setProperty("--now", statusColor());
+  dom.level.style.width = Math.min(100, state.level * 420).toFixed(0) + "%";
+  dom.clarity.textContent = state.hasSignal ? "claridad " + Math.round(state.clarity * 100) + "%" : "—";
+
+  if (!state.hasSignal){
+    dom.nota.classList.add("idle");
+    dom.nota.classList.remove("settling");
+    dom.nota.firstChild.nodeValue = "–";
+    dom.oct.textContent = "";
+    dom.hz.textContent = "—";
+    dom.cents.textContent = "—";
+    dom.target.textContent = state.mode === "chromatic" ? "cromático" : "—";
+    setOrden(state.running ? "idle" : "idle");
+    if (!state.running) dom.ordenTxt.textContent = "Pulsa Escuchar";
+    renderStrings();
+    updateGuia();
+    return;
+  }
+
+  dom.nota.classList.remove("idle");
+  dom.nota.classList.toggle("settling", !state.settled);
+  dom.nota.firstChild.nodeValue = nombre(state.midi);
+  dom.oct.textContent = octaveOf(state.midi);
+  dom.hz.textContent = state.freq.toFixed(2);
+
+  const c = state.cents;
+  const sign = c > .05 ? "+" : (c < -.05 ? "−" : "±");
+  dom.cents.textContent = sign + Math.abs(c).toFixed(1) + " ¢";
+
+  const i = state.activeIndex;
+  dom.target.textContent =
+    (i != null ? targetFreq(i) : midiToFreq(state.midi, state.a4)).toFixed(2) + " Hz";
+
+  const a = Math.abs(c);
+  if (!state.settled) setOrden("read");
+  else if (a <= 3){
+    setOrden("ok");
+    YG.announce(nombre(state.midi) + octaveOf(state.midi) + " en tono");
+  }
+  else if (c < 0){
+    setOrden("up", a > 40 ? " mucho" : "");
+    YG.announce(nombre(state.midi) + ", " + Math.round(a) + " cents bemol, tensa la cuerda");
+  }
+  else {
+    setOrden("down", a > 40 ? " mucho" : "");
+    YG.announce(nombre(state.midi) + ", " + Math.round(a) + " cents sostenido, afloja la cuerda");
+  }
+
+  renderStrings();
+  updateGuia();
+}
+
+function renderStrings(){
+  const r = dom.cuerdas.children;
+  for (let i = 0; i < r.length; i++){
+    r[i].classList.toggle("active", state.hasSignal && state.activeIndex === i);
+    r[i].classList.toggle("picked", state.mode === "manual" && state.manualIndex === i);
+    r[i].classList.toggle("done", !!state.tuned[i]);
+  }
+}
+
+/* La guía del modo aprendiz dice, en cada momento, qué cuerda toca. */
+const ORDINAL = ["1ª","2ª","3ª","4ª","5ª","6ª","7ª","8ª","9ª","10ª","11ª","12ª"];
+function updateGuia(){
+  const n = state.tuning.midi.length;
+  const next = state.tuned.findIndex(x => !x);
+
+  if (!state.running){
+    dom.guiaN.textContent = "1";
+    dom.guiaTxt.innerHTML = "Pulsa <b>Escuchar</b> y toca la cuerda más gruesa, una sola vez.";
+    return;
+  }
+  if (next === -1){
+    dom.guiaN.innerHTML = YG.icon("check", 16);
+    dom.guiaTxt.innerHTML = "<b>Todas listas.</b> Repasa una vez más: al tensar unas, las otras se mueven.";
+    return;
+  }
+  dom.guiaN.textContent = String(next + 1);
+  const tm = targetMidi(next);
+  const cuerdaNum = n - next;   /* la 6ª es la más grave en guitarra */
+  dom.guiaTxt.innerHTML =
+    "Toca la <b>" + ORDINAL[cuerdaNum - 1] + " cuerda</b> — debe dar <b>" +
+    nombre(tm) + octaveOf(tm) + "</b>." +
+    (state.hasSignal && state.activeIndex === next
+      ? "<small>" + (Math.abs(state.cents) <= 3
+          ? "Perfecta. Deja que suene un momento más."
+          : (state.cents < 0 ? "Gira la clavija para tensarla." : "Gira la clavija para aflojarla."))
+        + "</small>"
+      : "<small>Una sola pulsación y déjala sonar.</small>");
+}
+
+function buildStrings(){
+  dom.cuerdas.innerHTML = "";
+  dom.cuerdas.classList.toggle("lefty", state.lefty);
+  const base = state.tuning.midi, n = base.length;
+  const lo = Math.min(...base), hi = Math.max(...base);
+
+  base.forEach((bm, i) => {
+    const tm = targetMidi(i);
+    const b = document.createElement("button");
+    b.className = "cuerda";
+    b.type = "button";
+    const t = (hi - bm) / Math.max(1, hi - lo);
+    const px = (1.6 + t * 4.4).toFixed(1);
+    const off = state.offsets[i] || 0;
+    b.innerHTML =
+      '<span class="dot">' + YG.icon("check", 11) + '</span>' +
+      '<span class="wire"><i style="width:' + px + 'px"></i></span>' +
+      '<span class="lbl">' + nombre(tm) + '<small>' + octaveOf(tm) + '</small></span>' +
+      '<span class="off mono">' + (off ? (off > 0 ? "+" : "−") + Math.abs(off) : "") + '</span>';
+    b.setAttribute("aria-label",
+      "Cuerda " + (n - i) + ", " + fullNoteName(tm, state.notation) + ". Tocar para oír la referencia.");
+    b.addEventListener("click", () => {
+      state.manualIndex = i;
+      if (state.mode !== "chromatic") setMode("manual");
+      YG.pluck(targetFreq(i), { gain:.55, seconds:2.4 });
+    });
+    dom.cuerdas.appendChild(b);
+  });
+
+  if (state.tuned.length !== n) state.tuned = new Array(n).fill(false);
+  renderStrings();
+  updateGuia();
+}
+
+/* ═══════════════════════════════════════════════════════════
+   9 · CONTROLES
+   ═══════════════════════════════════════════════════════════ */
+
+function persist(){
+  YG.store.set("tuner", {
+    inst:state.inst.id, tuning:state.tuning.id, a4:state.a4, capo:state.capo,
+    notation:state.notation, lefty:state.lefty, mode:state.mode
+  });
+}
+
+function setMode(m){
+  state.mode = m;
+  el("mAuto").setAttribute("aria-pressed", String(m === "auto"));
+  el("mManual").setAttribute("aria-pressed", String(m === "manual"));
+  el("mChrom").setAttribute("aria-pressed", String(m === "chromatic"));
+  state.inTuneSince = 0;
+  resetReading(); configureChain(); renderStrings(); persist();
+}
+function setNotation(n){
+  state.notation = n;
+  el("nLetters").setAttribute("aria-pressed", String(n === "letters"));
+  el("nSolfa").setAttribute("aria-pressed", String(n === "solfa"));
+  dom.nota.classList.toggle("solf", n === "solfa");
+  buildStrings(); buildOffsets(); persist();
+}
+function setA4(v){
+  state.a4 = Math.max(415, Math.min(466, Math.round(v * 10) / 10));
+  dom.a4.textContent = state.a4.toFixed(1);
+  dom.ref.textContent = state.a4.toFixed(1);
+  resetPasses(); persist();
+}
+function setCapo(v){
+  state.capo = Math.max(0, Math.min(12, v));
+  dom.capo.textContent = state.capo === 0 ? "Sin cejilla" : ("Traste " + state.capo);
+  buildStrings(); buildOffsets(); configureChain(); resetPasses(); persist();
+}
+function resetPasses(){
+  state.pass = 1; state.dirty = false;
+  state.tuned = state.tuned.map(() => false);
+  dom.pass.textContent = "1";
+  dom.passHint.textContent = "Afina de la más grave a la más aguda";
+  renderStrings(); updateGuia();
+}
+
+function buildInstrumentSelect(){
+  const s = el("instSel");
+  s.innerHTML = INSTRUMENTS.map(i =>
+    '<option value="' + i.id + '">' + YG.esc(i.name) + '</option>').join("");
+  s.value = state.inst.id;
+  s.onchange = () => {
+    state.inst = instById(s.value);
+    state.tuning = state.inst.tunings[0];
+    state.manualIndex = 0;
+    state.offsets = new Array(state.tuning.midi.length).fill(0);
+    state.tuned = new Array(state.tuning.midi.length).fill(false);
+    YG.store.set("inst", state.inst.id);
+    buildTuningSelect(); buildStrings(); buildOffsets();
+    configureChain(); resetPasses(); resetReading(); persist();
+  };
+}
+function buildTuningSelect(){
+  const s = el("tuningSel");
+  s.innerHTML = state.inst.tunings.map(t =>
+    '<option value="' + t.id + '">' + YG.esc(t.name) + '</option>').join("");
+  s.value = state.tuning.id;
+  s.onchange = () => {
+    state.tuning = tuningById(state.inst, s.value);
+    state.manualIndex = 0;
+    state.offsets = new Array(state.tuning.midi.length).fill(0);
+    state.tuned = new Array(state.tuning.midi.length).fill(false);
+    buildStrings(); buildOffsets(); configureChain();
+    resetPasses(); resetReading(); persist();
+  };
+}
+function buildSweetSelect(){
+  const s = el("sweetSel");
+  s.innerHTML = SWEETENERS.map(w =>
+    '<option value="' + w.id + '">' + YG.esc(w.name) + '</option>').join("");
+  s.value = state.sweetId;
+  s.onchange = () => {
+    state.sweetId = s.value;
+    const w = SWEETENERS.find(x => x.id === s.value);
+    if (w.off && w.off.length === state.tuning.midi.length) state.offsets = [...w.off];
+    else if (w.id === "equal") state.offsets = new Array(state.tuning.midi.length).fill(0);
+    buildOffsets(); buildStrings(); resetPasses();
+  };
+}
+function buildOffsets(){
+  const box = dom.offsets;
+  box.innerHTML = "";
+  state.tuning.midi.forEach((bm, i) => {
+    const tm = targetMidi(i);
+    const c = document.createElement("div");
+    c.className = "offcell";
+    c.innerHTML =
+      '<span class="n">' + nombre(tm) + '<span style="opacity:.45;font-size:.8em">' + octaveOf(tm) + '</span></span>' +
+      '<span class="ctl">' +
+        '<button type="button" aria-label="Bajar cents de la cuerda ' + (i + 1) + '">−</button>' +
+        '<span class="v mono">0</span>' +
+        '<button type="button" aria-label="Subir cents de la cuerda ' + (i + 1) + '">+</button>' +
+      '</span>';
+    const v = c.querySelector(".v");
+    const paintCell = () => {
+      const o = state.offsets[i] || 0;
+      v.textContent = (o > 0 ? "+" : (o < 0 ? "−" : "")) + Math.abs(o);
+    };
+    const bump = d => {
+      state.offsets[i] = Math.max(-25, Math.min(25, (state.offsets[i] || 0) + d));
+      state.sweetId = "custom";
+      el("sweetSel").value = "custom";
+      paintCell(); buildStrings(); resetPasses();
+    };
+    const btns = c.querySelectorAll("button");
+    btns[0].onclick = () => bump(-1);
+    btns[1].onclick = () => bump(1);
+    paintCell();
+    box.appendChild(c);
+  });
+}
+
+function bindToggle(id, key, after){
+  const b = el(id);
+  b.onclick = () => {
+    state[key] = !state[key];
+    b.setAttribute("aria-pressed", String(state[key]));
+    if (after) after();
+    persist();
+  };
+}
+
+el("mAuto").onclick    = () => setMode("auto");
+el("mManual").onclick  = () => setMode("manual");
+el("mChrom").onclick   = () => setMode("chromatic");
+el("nLetters").onclick = () => setNotation("letters");
+el("nSolfa").onclick   = () => setNotation("solfa");
+el("a4Up").onclick     = () => setA4(state.a4 + .5);
+el("a4Down").onclick   = () => setA4(state.a4 - .5);
+el("capoUp").onclick   = () => setCapo(state.capo + 1);
+el("capoDown").onclick = () => setCapo(state.capo - 1);
+el("resetBtn").onclick = () => { resetPasses(); hideMsg(); };
+
+bindToggle("leftyTgl", "lefty", buildStrings);
+bindToggle("harmTgl", "harmonic", () => { buildStrings(); buildOffsets(); configureChain(); resetReading(); });
+bindToggle("gateLow", "noisy", null);
+bindToggle("fastTgl", "fast", resetReading);
+
+el("devSel").onchange = async e => {
+  audio.deviceId = e.target.value;
+  if (state.running){ stopMic(); await startMic(); }
+};
+
+dom.micBtn.onclick = () => { state.running ? stopMic() : startMic(); };
+
+let refTone = null;
+dom.toneBtn.onclick = () => {
+  const i = state.mode === "chromatic"
+    ? null
+    : (state.mode === "manual" ? state.manualIndex : (state.activeIndex == null ? 0 : state.activeIndex));
+  const f = i == null
+    ? (state.midi != null ? midiToFreq(state.midi, state.a4) : state.a4)
+    : targetFreq(i);
+  if (refTone){ try{ refTone.osc.stop(); }catch(e){} refTone = null; return; }
+  refTone = YG.tone(f, 2.6);
+  setTimeout(() => { refTone = null; }, 2700);
+};
+
+document.addEventListener("keydown", e => {
+  if (/^(SELECT|INPUT|TEXTAREA)$/.test(e.target.tagName)) return;
+  if (e.code === "Space"){ e.preventDefault(); state.running ? stopMic() : startMic(); }
+  if (e.key === "r" || e.key === "R") dom.toneBtn.click();
+  const n = parseInt(e.key, 10);
+  if (n >= 1 && n <= 9 && n <= state.tuning.midi.length){
+    state.manualIndex = n - 1;
+    setMode("manual");
+  }
+});
+
+/* ═══════════════════════════════════════════════════════════
+   10 · BUCLE
+   ═══════════════════════════════════════════════════════════ */
+
+const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const SPEED = reduced ? .4 : 1;
+let lastT = performance.now();
+
+function frame(now){
+  const dt = Math.min(.05, (now - lastT) / 1000);
+  lastT = now;
+
+  analyse(now);
+
+  const tc = state.hasSignal ? state.cents : 0;
+  state.smoothCents += (tc - state.smoothCents) * Math.min(1, dt * (state.fast ? 20 : 12));
+
+  if (state.hasSignal){
+    const c = Math.max(-60, Math.min(60, state.cents));
+    phaseCoarse += (c / 10) * 44 * dt * SPEED;
+    phaseFine   += (c / 10) * 44 * dt * 5 * SPEED;
+  }
+  const col = statusColor();
+  const alpha = state.hasSignal ? (state.settled ? .9 : .34) : .13;
+  drawStrobe(cvCoarse, ctxCoarse, phaseCoarse, 22, col, alpha);
+  if (YG.getLevel() === "taller") drawStrobe(cvFine, ctxFine, phaseFine, 22, col, alpha * .9);
+  drawScale();
+  paint(now);
+
+  requestAnimationFrame(frame);
+}
+
+/* ═══════════════════════════════════════════════════════════
+   11 · ARRANQUE
+   La biblioteca abre el afinador ya puesto en la afinación de
+   la pieza: afinador.html?inst=guitar6&tuning=dropd&capo=2&a4=440
+   ═══════════════════════════════════════════════════════════ */
+
+(function restore(){
+  const saved = YG.store.get("tuner", null);
+  if (saved){
+    state.inst = instById(saved.inst);
+    state.tuning = tuningById(state.inst, saved.tuning);
+    state.a4 = saved.a4 || 440;
+    state.capo = saved.capo || 0;
+    state.notation = saved.notation === "solfa" ? "solfa" : "letters";
+    state.lefty = !!saved.lefty;
+    state.mode = saved.mode || "auto";
+  } else {
+    state.inst = instById(YG.store.get("inst", "guitar6"));
+    state.tuning = state.inst.tunings[0];
+  }
+
+  const q = new URLSearchParams(location.search);
+  if (q.has("inst")){
+    state.inst = instById(q.get("inst"));
+    state.tuning = q.has("tuning") ? tuningById(state.inst, q.get("tuning")) : state.inst.tunings[0];
+  } else if (q.has("tuning")){
+    state.tuning = tuningById(state.inst, q.get("tuning"));
+  }
+  const cp = parseInt(q.get("capo"), 10);
+  if (!isNaN(cp)) state.capo = Math.max(0, Math.min(12, cp));
+  const a4 = parseFloat(q.get("a4"));
+  if (!isNaN(a4)) state.a4 = Math.max(415, Math.min(466, a4));
+})();
+
+state.offsets = new Array(state.tuning.midi.length).fill(0);
+state.tuned   = new Array(state.tuning.midi.length).fill(false);
+
+buildInstrumentSelect();
+buildTuningSelect();
+buildSweetSelect();
+buildOffsets();
+buildStrings();
+setA4(state.a4);
+setCapo(state.capo);
+setMode(state.mode);
+setNotation(state.notation);
+el("leftyTgl").setAttribute("aria-pressed", String(state.lefty));
+
+/* Aviso de arranque: primero el problema de entorno si lo hay,
+   si no el consejo de seguridad que nadie da y siempre hace falta. */
+(function firstAdvice(){
+  if (env.inIframe || !env.hasApi){
+    showMsg("<b>Esta vista está dentro de un marco que no puede pedir el micrófono.</b> Ábrela como página propia." +
+      '<div style="margin-top:12px"><button class="btn sm" id="openTab" type="button">Abrir en pestaña nueva</button></div>' +
+      diagBlock());
+    const ot = el("openTab");
+    if (ot) ot.onclick = () => window.open(location.href, "_blank", "noopener");
+    el("tipBox").hidden = true;
+  } else if (!env.secure){
+    showMsg("<b>La página está en <code>" + env.proto + "</code></b> y el navegador no entrega el micrófono fuera de <code>https://</code>. El botón <b>Dar el tono</b> sí funciona." + diagBlock());
+    el("tipBox").hidden = true;
+  } else {
+    el("tipTxt").innerHTML =
+      "<b>Si es tu primera vez:</b> sube la cuerda despacio y mirando el número. " +
+      "Tensar de más la parte, y puede saltar hacia la cara. Si la nota que ves está " +
+      "muy por encima de la que buscas, estás girando la clavija equivocada. Ante la duda, afloja.";
+  }
+})();
+el("tipX").onclick = () => { el("tipBox").hidden = true; };
+
+document.addEventListener("yg:level", () => { varCache = {}; updateGuia(); });
+addEventListener("pagehide", stopMic);
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

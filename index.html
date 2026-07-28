@@ -1,0 +1,320 @@
+<!DOCTYPE html>
+<html lang="es" data-theme="dark" data-level="aprendiz">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0C0C0B">
+<meta name="description" content="Afinador de precisión, acordes con sonido, metrónomo y tu repertorio. Para quien empieza y para quien vive de esto. Sin cuenta, sin anuncios y sin conexión.">
+<title>Yo Guitarra — afinador, acordes y metrónomo</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Yo Guitarra">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/css/app.css">
+<script>
+/* El tema se aplica antes del primer pintado: si esto fuera al
+   final, la pantalla daría un fogonazo blanco en modo oscuro. */
+(function(){
+  var t, l;
+  try{
+    t = JSON.parse(localStorage.getItem("yg.theme") || "null");
+    l = JSON.parse(localStorage.getItem("yg.level") || "null");
+  }catch(e){}
+  if (t !== "dark" && t !== "light")
+    t = matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark";
+  document.documentElement.dataset.theme = t;
+  document.documentElement.dataset.level = l === "taller" ? "taller" : "aprendiz";
+})();
+</script>
+<style>
+.hero{
+  padding:var(--sp-6) var(--sp-4) var(--sp-5);
+  display:flex;flex-direction:column;gap:var(--sp-4);
+  background:
+    radial-gradient(120% 130% at 8% 0%, var(--brand-soft) 0%, transparent 62%),
+    var(--surface);
+}
+.hero h1{font-size:clamp(28px,7.6vw,40px);font-variation-settings:"wdth" 112,"wght" 800;letter-spacing:-.022em}
+.hero h1 em{font-style:normal;color:var(--brand)}
+.hero p{color:var(--text-2);font-size:var(--t-md);line-height:1.6;max-width:44ch}
+.hero .row{margin-top:var(--sp-1)}
+.hero .btn{flex:1 1 auto}
+
+.tools{display:grid;grid-template-columns:repeat(auto-fit,minmax(148px,1fr));gap:var(--sp-3)}
+.tool{
+  display:flex;flex-direction:column;gap:var(--sp-2);
+  padding:var(--sp-4);text-decoration:none;
+  border:1px solid var(--line);border-radius:var(--r-lg);background:var(--surface);
+  transition:border-color var(--dur-2) var(--ease-out), transform var(--dur-2) var(--ease-out);
+}
+.tool:active{transform:scale(.985)}
+.tool .ic{
+  width:38px;height:38px;border-radius:var(--r-md);display:grid;place-items:center;
+  background:var(--brand-soft);color:var(--brand);
+}
+.tool b{font-size:var(--t-md);font-variation-settings:"wght" 700}
+.tool span{font-size:var(--t-sm);color:var(--text-2);line-height:1.5}
+@media (hover:hover){ .tool:hover{border-color:var(--line-2)} }
+
+.steps{list-style:none;display:flex;flex-direction:column;gap:var(--sp-2)}
+.step{
+  display:flex;gap:var(--sp-3);align-items:center;
+  padding:var(--sp-3) var(--sp-4);min-height:var(--tap);
+  border:1px solid var(--line);border-radius:var(--r-md);
+  background:var(--surface);text-decoration:none;
+  transition:border-color var(--dur-1);
+}
+.step .n{
+  width:26px;height:26px;flex:0 0 auto;border-radius:50%;
+  display:grid;place-items:center;background:var(--brand);color:var(--brand-ink);
+  font-family:var(--f-mono);font-size:12px;font-weight:600;
+}
+.step .txt{flex:1;min-width:0}
+.step b{display:block;font-size:var(--t-sm);font-variation-settings:"wght" 600}
+.step small{color:var(--text-2);font-size:var(--t-xs);line-height:1.4}
+.step .go{color:var(--text-3)}
+@media (hover:hover){ .step:hover{border-color:var(--line-2)} }
+
+/* diario de práctica */
+.streak{display:flex;align-items:flex-end;gap:var(--sp-4);padding:var(--sp-4);flex-wrap:wrap}
+.streak .big{display:flex;flex-direction:column;gap:2px}
+.streak .big b{font-size:var(--t-2xl);font-variation-settings:"wght" 800;line-height:1;color:var(--brand)}
+.streak .big span{font-size:var(--t-xs);letter-spacing:.13em;text-transform:uppercase;color:var(--text-3)}
+.bars{display:flex;gap:5px;align-items:flex-end;flex:1;min-width:140px;height:46px}
+.bars div{
+  flex:1;border-radius:3px 3px 0 0;background:var(--surface-3);
+  min-height:4px;position:relative;
+}
+.bars div[data-on="true"]{background:var(--brand)}
+.bars div[data-today="true"]{outline:1px solid var(--line-2);outline-offset:1px}
+
+.foot{
+  display:flex;flex-wrap:wrap;gap:var(--sp-2) var(--sp-4);
+  padding:0 var(--sp-1);font-size:var(--t-xs);color:var(--text-3);
+}
+.foot a{color:var(--text-2)}
+
+/* onboarding */
+.pick{display:grid;gap:var(--sp-3)}
+.pick button{
+  display:flex;gap:var(--sp-3);align-items:flex-start;text-align:left;
+  padding:var(--sp-4);border:1px solid var(--line);border-radius:var(--r-lg);
+  background:var(--surface-2);color:var(--text);font-family:inherit;cursor:pointer;
+  transition:border-color var(--dur-1),background var(--dur-1);
+}
+.pick button[aria-pressed="true"]{border-color:var(--brand);background:var(--brand-soft)}
+.pick b{display:block;font-size:var(--t-md);font-variation-settings:"wght" 700;margin-bottom:3px}
+.pick span{font-size:var(--t-sm);color:var(--text-2);line-height:1.55}
+.pick .ic{color:var(--brand);margin-top:2px}
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Saltar al contenido</a>
+
+<div class="shell">
+  <header class="topbar" data-topbar>
+    <a class="wordmark" href="index.html" aria-label="Yo Guitarra, inicio">
+      <span class="yo">Yo</span><span>Guitarra</span>
+    </a>
+  </header>
+
+  <main id="main" tabindex="-1" style="display:flex;flex-direction:column;gap:var(--sp-4)">
+
+    <section class="card flush hero">
+      <h1>Tu guitarra, <em>en su sitio</em>.</h1>
+      <p>Afinador de precisión, acordes que suenan, metrónomo y tu repertorio.
+         Todo en el navegador: sin cuenta, sin anuncios y sin conexión.</p>
+      <div class="row">
+        <a class="btn primary" href="afinador.html" id="ctaTune">Afinar ahora</a>
+        <a class="btn" href="acordes.html">Ver acordes</a>
+      </div>
+    </section>
+
+    <!-- Ruta guiada: solo aparece en modo aprendiz -->
+    <section class="new-only" aria-labelledby="startTitle">
+      <h2 class="section-title" id="startTitle">Empieza aquí</h2>
+      <ol class="steps" style="margin-top:var(--sp-3)">
+        <li><a class="step" href="afinador.html">
+          <span class="n">1</span>
+          <span class="txt"><b>Afina la guitarra</b><small>Dos minutos. Una guitarra desafinada desanima a cualquiera.</small></span>
+          <span class="go" data-ico="derecha"></span>
+        </a></li>
+        <li><a class="step" href="acordes.html?nivel=1">
+          <span class="n">2</span>
+          <span class="txt"><b>Aprende tus primeros ocho acordes</b><small>Con dedos numerados, sonido y un truco para cada uno.</small></span>
+          <span class="go" data-ico="derecha"></span>
+        </a></li>
+        <li><a class="step" href="acordes.html#progresiones">
+          <span class="n">3</span>
+          <span class="txt"><b>Toca una progresión completa</b><small>Cuatro acordes y ya estás acompañando una canción.</small></span>
+          <span class="go" data-ico="derecha"></span>
+        </a></li>
+        <li><a class="step" href="metronomo.html">
+          <span class="n">4</span>
+          <span class="txt"><b>Ponle tiempo</b><small>El metrónomo es lo que separa tocar de sonar bien.</small></span>
+          <span class="go" data-ico="derecha"></span>
+        </a></li>
+      </ol>
+    </section>
+
+    <section aria-labelledby="toolsTitle">
+      <h2 class="section-title" id="toolsTitle">Herramientas</h2>
+      <div class="tools" style="margin-top:var(--sp-3)" id="toolsGrid"></div>
+    </section>
+
+    <section aria-labelledby="practiceTitle">
+      <h2 class="section-title" id="practiceTitle">Tu práctica</h2>
+      <div class="card streak" style="margin-top:var(--sp-3)" id="streakCard"></div>
+    </section>
+
+    <div class="note info" id="installNote" hidden>
+      <span data-ico="instalar"></span>
+      <div>
+        <b>Instálala en el teléfono.</b> Queda con ícono propio, a pantalla completa y
+        funcionando sin señal — que es justo lo que pasa en un ensayo o detrás del escenario.
+      </div>
+      <button class="btn sm" data-install type="button">Instalar</button>
+    </div>
+
+    <p class="foot">
+      <span>Todo se queda en tu dispositivo.</span>
+      <a href="biblioteca.html">Tu repertorio</a>
+      <button class="btn sm ghost" id="againBtn" type="button" style="min-height:28px;padding:0 10px">Repetir la bienvenida</button>
+    </p>
+  </main>
+</div>
+
+<!-- Bienvenida de primera visita -->
+<div class="sheet" id="welcome" role="dialog" aria-modal="true" aria-labelledby="wTitle">
+  <div class="sheet-inner">
+    <div class="sheet-head">
+      <h2 id="wTitle">¿Cómo tocas?</h2>
+    </div>
+    <div class="sheet-body">
+      <p class="hint">Solo cambia cuántos controles ves. Puedes cambiarlo cuando quieras
+         desde el botón de arriba a la derecha.</p>
+      <div class="pick" id="levelPick"></div>
+      <label class="fld" style="margin-top:var(--sp-2)">
+        <span style="font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--text-3)">Tu instrumento</span>
+        <select id="wInst"></select>
+      </label>
+      <button class="btn primary block" id="wDone" type="button">Empezar</button>
+    </div>
+  </div>
+</div>
+
+<script src="assets/js/data.js"></script>
+<script src="assets/js/app.js"></script>
+<script>
+"use strict";
+YG.boot("inicio");
+
+const $ = s => document.querySelector(s);
+
+/* iconos declarados en el marcado */
+document.querySelectorAll("[data-ico]").forEach(n => {
+  n.innerHTML = YG.icon(n.dataset.ico, n.dataset.size ? +n.dataset.size : 18);
+});
+
+/* ── Herramientas ── */
+const TOOLS = [
+  { id:"afinador",  href:"afinador.html",   name:"Afinador",
+    desc:"Estroboscópico, con detección del sostenido y pasadas." },
+  { id:"acordes",   href:"acordes.html",    name:"Acordes",
+    desc:"Cuarenta formas con dedos, sonido y trucos." },
+  { id:"metronomo", href:"metronomo.html",  name:"Metrónomo",
+    desc:"Compases, subdivisiones y entrenador de tempo." },
+  { id:"biblioteca",href:"biblioteca.html", name:"Biblioteca",
+    desc:"Tus tablaturas y notas, guardadas en el aparato." }
+];
+$("#toolsGrid").innerHTML = TOOLS.map(t =>
+  '<a class="tool" href="' + t.href + '">' +
+    '<span class="ic">' + YG.icon(t.id, 21) + '</span>' +
+    '<b>' + t.name + '</b><span>' + t.desc + '</span>' +
+  '</a>'
+).join("");
+
+/* ── Diario de práctica ── */
+function renderStreak(){
+  const days = YG.practice.lastDays(14);
+  const streak = YG.practice.streak();
+  const total = days.reduce((a, d) => a + d.minutes, 0);
+  const max = Math.max(20, ...days.map(d => d.minutes));
+  const hoy = new Date().toISOString().slice(0, 10);
+
+  const bars = days.map(d =>
+    '<div data-on="' + (d.minutes > 0) + '" data-today="' + (d.date === hoy) + '" ' +
+    'style="height:' + Math.max(8, (d.minutes / max) * 100).toFixed(0) + '%" ' +
+    'title="' + d.date + ': ' + d.minutes + ' min"></div>'
+  ).join("");
+
+  $("#streakCard").innerHTML =
+    '<div class="big"><b>' + (streak || 0) + '</b><span>' +
+      (streak === 1 ? "día seguido" : "días seguidos") + '</span></div>' +
+    '<div class="bars" role="img" aria-label="Minutos de práctica de los últimos catorce días: ' +
+      total + ' minutos en total">' + bars + '</div>' +
+    '<p class="hint" style="flex:1 1 100%;margin:0">' +
+      (total
+        ? "Llevas <b>" + total + " min</b> en dos semanas. El metrónomo y el entrenador de acordes van sumando solos."
+        : "Todavía no hay nada anotado. El tiempo que pases en el metrónomo o practicando acordes se apunta aquí solo.") +
+    '</p>';
+}
+renderStreak();
+
+/* ── Bienvenida ── */
+const LEVELS = [
+  { id:"aprendiz", ic:"chispa", name:"Estoy aprendiendo",
+    desc:"Pantallas limpias, dedos numerados y una explicación en cada paso. Nada de jerga." },
+  { id:"taller", ic:"ajustes", name:"Sé lo que hago",
+    desc:"Afinaciones endulzadas, cejilla, referencia A4, sensibilidad y el resto del taller a la vista." }
+];
+
+let pickLevel = YG.getLevel();
+function paintPick(){
+  $("#levelPick").innerHTML = LEVELS.map(l =>
+    '<button type="button" data-lvl="' + l.id + '" aria-pressed="' + (pickLevel === l.id) + '">' +
+      '<span class="ic">' + YG.icon(l.ic, 22) + '</span>' +
+      '<span><b>' + l.name + '</b><span>' + l.desc + '</span></span>' +
+    '</button>'
+  ).join("");
+  $("#levelPick").querySelectorAll("button").forEach(b => {
+    b.onclick = () => { pickLevel = b.dataset.lvl; paintPick(); };
+  });
+}
+
+const instSel = $("#wInst");
+instSel.innerHTML = INSTRUMENTS.map(i =>
+  '<option value="' + i.id + '">' + YG.esc(i.name) + '</option>').join("");
+instSel.value = YG.store.get("inst", "guitar6");
+
+function openWelcome(){
+  paintPick();
+  YG.openSheet($("#welcome"), $("#againBtn"));
+}
+$("#wDone").onclick = () => {
+  YG.setLevel(pickLevel);
+  YG.store.set("inst", instSel.value);
+  YG.store.set("seen", true);
+  YG.closeSheet($("#welcome"));
+  location.reload();
+};
+$("#againBtn").onclick = openWelcome;
+if (!YG.store.get("seen", false)) openWelcome();
+
+document.addEventListener("keydown", e => {
+  if (e.key === "Escape" && $("#welcome").classList.contains("open")){
+    YG.store.set("seen", true);
+    YG.closeSheet($("#welcome"));
+  }
+});
+
+/* El aviso de instalación solo aparece si el navegador lo ofrece. */
+addEventListener("beforeinstallprompt", () => { $("#installNote").hidden = false; });
+</script>
+</body>
+</html>
